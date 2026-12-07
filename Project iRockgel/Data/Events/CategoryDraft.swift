@@ -56,9 +56,4 @@ enum CategoryColors {
         Choice(name: "Grey", argb: 0xFF9E9E9E),
         Choice(name: "Blue Grey", argb: 0xFF90A4AE)
     ]
-
-    /// The colour's name for VoiceOver, e.g. "Pink".
-    static func name(for argb: Int) -> String {
-        choices.first { $0.argb == argb }?.name ?? "Custom colour"
-    }
 }

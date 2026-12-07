@@ -40,21 +40,11 @@ struct LinkEventsSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(events.sortedByStart) { event in
-                    Button {
+                    LinkToggleRow(isLinked: linkedIDs.contains(event.id)) {
                         onToggle(event)
-                    } label: {
-                        HStack {
-                            EventSummaryRow(event: event)
-                            Spacer()
-                            if linkedIDs.contains(event.id) {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(.tint)
-                                    .fontWeight(.semibold)
-                            }
-                        }
-                        .contentShape(Rectangle())
+                    } content: {
+                        EventSummaryRow(event: event)
                     }
-                    .accessibilityAddTraits(linkedIDs.contains(event.id) ? .isSelected : [])
                 }
             }
         }

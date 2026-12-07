@@ -17,6 +17,9 @@ struct DayView: View {
     let onOpenEvent: (Event) -> Void
     let onOpenChecklist: (Checklist) -> Void
     let onMoveEvent: (Event, Int) -> Void
+    /// Called with true when an event is picked up to move, and false when
+    /// it is let go, so the screen can ignore day swipes meanwhile.
+    var onMovingChanged: (Bool) -> Void = { _ in }
 
     static let hourHeight: CGFloat = 64
     static let labelWidth: CGFloat = 56
@@ -55,6 +58,18 @@ struct DayView: View {
     /// SRS 2.3.2.5.2: events covering the whole day, and checklists due
     /// with no time.
     private var allDayBars: some View {
+        let count = schedule.allDayEvents.count + schedule.untimedChecklists.count
+        return ScrollView {
+            allDayBarList
+        }
+        // Up to four bars show at once; more scroll.
+        .frame(height: min(CGFloat(count), 4) * Self.allDayBarHeight + 16)
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private static let allDayBarHeight: CGFloat = 30
+
+    private var allDayBarList: some View {
         VStack(spacing: 4) {
             ForEach(schedule.allDayEvents) { event in
                 let style = event.categoryStyle(other: otherCategory)
@@ -66,7 +81,7 @@ struct DayView: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .frame(height: Self.allDayBarHeight - 4)
                         .foregroundStyle(style.textColor)
                         .background(style.color, in: RoundedRectangle(cornerRadius: 6))
                 }
@@ -82,7 +97,7 @@ struct DayView: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .frame(height: Self.allDayBarHeight - 4)
                         .foregroundStyle(.primary)
                         .background(.fill.secondary, in: RoundedRectangle(cornerRadius: 6))
                 }
@@ -131,7 +146,8 @@ struct DayView: View {
                             style: event.categoryStyle(other: otherCategory),
                             height: height,
                             onOpen: { onOpenEvent(event) },
-                            onMove: { onMoveEvent(event, $0) }
+                            onMove: { onMoveEvent(event, $0) },
+                            onMovingChanged: onMovingChanged
                         )
                     case let .checklist(checklist):
                         ChecklistBlock(checklist: checklist) {
@@ -162,6 +178,7 @@ private struct EventBlock: View {
     let height: CGFloat
     let onOpen: () -> Void
     let onMove: (Int) -> Void
+    let onMovingChanged: (Bool) -> Void
 
     /// How far the event has been dragged, in minutes, while dragging.
     @GestureState private var dragMinutes = 0
@@ -191,10 +208,16 @@ private struct EventBlock: View {
         }
         .scaleEffect(isPressing ? 1.03 : 1)
         .shadow(radius: isPressing ? 6 : 0)
-        .offset(y: DayView.points(forMinutes: dragMinutes))
-        .zIndex(isPressing ? 1 : 0)
-        .animation(.snappy(duration: 0.15), value: dragMinutes)
         .animation(.snappy(duration: 0.15), value: isPressing)
+        // Animated only while held: when let go, the block moves to its new
+        // place in the same moment the offset goes back to zero, so
+        // animating that would make it overshoot and slide back.
+        .offset(y: DayView.points(forMinutes: dragMinutes))
+        .animation(isPressing ? .snappy(duration: 0.15) : nil, value: dragMinutes)
+        .zIndex(isPressing ? 1 : 0)
+        .onChange(of: isPressing) { _, isPressing in
+            onMovingChanged(isPressing)
+        }
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
         .gesture(dragToMove)

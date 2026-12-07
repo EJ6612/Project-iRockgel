@@ -60,11 +60,7 @@ struct EventDetailScreen: View {
         return List {
             Section {
                 VStack(spacing: 8) {
-                    Text(style.emoji)
-                        .font(.system(size: 40))
-                        .frame(width: 72, height: 72)
-                        .background(style.color, in: Circle())
-                        .accessibilityHidden(true)
+                    CategoryBadge(style: style, size: 72)
 
                     Text(event.title)
                         .font(.title2.bold())

@@ -146,9 +146,14 @@ struct EventEditorScreen: View {
                 Text("This can't be undone.")
             }
             .sheet(isPresented: $isManagingCategories, onDismiss: {
-                // The chosen category may have been deleted.
-                if !categories.contains(where: { $0.id == draft.categoryID }) {
+                // The chosen category may have been deleted, leaving the
+                // event in "Other". That isn't an unsaved change.
+                let ids = Set(categories.map(\.id))
+                if !ids.contains(draft.categoryID) {
                     draft.categoryID = EventCategory.otherID
+                }
+                if !ids.contains(originalDraft.categoryID) {
+                    originalDraft.categoryID = EventCategory.otherID
                 }
             }) {
                 CategoriesScreen()

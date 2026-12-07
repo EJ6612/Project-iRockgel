@@ -33,6 +33,8 @@ struct ScheduleScreen: View {
     /// SRS 2.3.1: categories hidden by the filter, by `id`.
     @State private var hiddenCategoryIDs: Set<String> = []
     @State private var showsChecklistReminders = true
+    /// True while an event is held to move it, when swipes don't change day.
+    @State private var isMovingEvent = false
 
     @State private var isAddingEvent = false
     @State private var isPickingDate = false
@@ -43,8 +45,10 @@ struct ScheduleScreen: View {
         DayText.date(from: weddingDateText)
     }
 
+    /// True if anything is hidden. A hidden category that has since been
+    /// deleted doesn't count: its events now show as "Other".
     private var isFiltering: Bool {
-        !hiddenCategoryIDs.isEmpty || !showsChecklistReminders
+        !showsChecklistReminders || categories.contains { hiddenCategoryIDs.contains($0.id) }
     }
 
     /// The day's layout, with the filter applied.
@@ -75,7 +79,15 @@ struct ScheduleScreen: View {
                     otherCategory: categories.other,
                     onOpenEvent: { path.append($0) },
                     onOpenChecklist: { path.append($0) },
-                    onMoveEvent: { move($0, byMinutes: $1) }
+                    onMoveEvent: { move($0, byMinutes: $1) },
+                    onMovingChanged: { isMoving in
+                        if isMoving {
+                            isMovingEvent = true
+                        } else {
+                            // After the swipe below has seen the drag end.
+                            Task { isMovingEvent = false }
+                        }
+                    }
                 )
                 .id(day)
                 .transition(.push(from: isMovingForward ? .trailing : .leading))
@@ -83,6 +95,7 @@ struct ScheduleScreen: View {
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 30)
                         .onEnded { value in
+                            guard !isMovingEvent else { return }
                             let width = value.translation.width
                             guard abs(width) > 80, abs(width) > abs(value.translation.height) * 2 else { return }
                             go(toOffset: width < 0 ? 1 : -1)
@@ -218,9 +231,21 @@ struct ScheduleScreen: View {
     private func go(to target: Date) {
         let target = Calendar.current.startOfDay(for: target)
         guard target != day else { return }
-        isMovingForward = target > day
-        withAnimation(.easeInOut(duration: 0.25)) {
-            day = target
+
+        let isForward = target > day
+        guard isForward != isMovingForward else {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                day = target
+            }
+            return
+        }
+        // The outgoing day slides out the way it was drawn to, so the new
+        // direction must be drawn before the day changes.
+        isMovingForward = isForward
+        Task {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                day = target
+            }
         }
     }
 
