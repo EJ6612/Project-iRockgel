@@ -20,7 +20,7 @@ struct RootView: View {
         UserProfile(
             partnerOneName: partnerOneName,
             partnerTwoName: partnerTwoName,
-            weddingDate: WeddingDateText.date(from: weddingDateText)
+            weddingDate: DayText.date(from: weddingDateText)
         ).isComplete
     }
 
@@ -40,4 +40,5 @@ struct RootView: View {
 
 #Preview {
     RootView()
+        .modelContainer(PreviewData.container)
 }

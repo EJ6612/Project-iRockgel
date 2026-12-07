@@ -21,7 +21,7 @@ struct ProfileScreen: View {
         UserProfile(
             partnerOneName: partnerOneName,
             partnerTwoName: partnerTwoName,
-            weddingDate: WeddingDateText.date(from: weddingDateText)
+            weddingDate: DayText.date(from: weddingDateText)
         )
     }
 
@@ -121,7 +121,7 @@ private struct WeddingInfoRow: View {
                     }
 
                     if let weddingDate = profile.weddingDate {
-                        Text(WeddingDateText.displayText(for: weddingDate))
+                        Text(DayText.displayText(for: weddingDate))
                     } else {
                         Text("No wedding date set")
                             .foregroundStyle(.secondary)
