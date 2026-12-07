@@ -7,7 +7,6 @@ import Foundation
 import SwiftData
 import SwiftUI
 import UIKit
-import UserNotifications
 
 /// The sheet for adding a new checklist or editing one (SRS 4.2.1, 4.2.3,
 /// 4.2.4): its title, its optional date, time and reminder, and its linked
@@ -32,7 +31,6 @@ struct ChecklistEditorScreen: View {
     @State private var originalDraft: ChecklistDraft
     @State private var draft: ChecklistDraft
 
-    @State private var isShowingDiscardDialog = false
     @State private var isShowingDeleteDialog = false
     @State private var notificationsAreOff = false
     @FocusState private var isTitleFocused: Bool
@@ -107,28 +105,12 @@ struct ChecklistEditorScreen: View {
             }
             .navigationTitle(isNewChecklist ? "New Checklist" : "Edit Checklist")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: cancel)
-                        .confirmationDialog(
-                            "Discard changes?",
-                            isPresented: $isShowingDiscardDialog,
-                            titleVisibility: .visible
-                        ) {
-                            Button("Discard Changes", role: .destructive) {
-                                dismiss()
-                            }
-                            Button("Keep Editing", role: .cancel) {}
-                        } message: {
-                            Text("Your changes to this checklist will not be saved.")
-                        }
-                }
-
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .disabled(!draft.isValid)
-                }
-            }
+            .editorToolbar(
+                hasUnsavedChanges: hasUnsavedChanges,
+                canSave: draft.isValid,
+                discardMessage: "Your changes to this checklist will not be saved.",
+                onSave: save
+            )
             .confirmationDialog(
                 "Delete this checklist?",
                 isPresented: $isShowingDeleteDialog,
@@ -147,9 +129,6 @@ struct ChecklistEditorScreen: View {
                 await checkNotificationAccess()
             }
         }
-        // Swiping the sheet down would lose unsaved changes, so it is
-        // blocked while there are any. Cancel asks first instead.
-        .interactiveDismissDisabled(hasUnsavedChanges)
     }
 
     /// SRS 4.2.4.3: an optional date, with an optional time and a reminder.
@@ -221,19 +200,8 @@ struct ChecklistEditorScreen: View {
     private func checkNotificationAccess() async {
         guard draft.remind else { return }
 
-        let center = UNUserNotificationCenter.current()
-        if await center.notificationSettings().authorizationStatus == .notDetermined {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
-        }
-        notificationsAreOff = await center.notificationSettings().authorizationStatus == .denied
-    }
-
-    private func cancel() {
-        if hasUnsavedChanges {
-            isShowingDiscardDialog = true
-        } else {
-            dismiss()
-        }
+        await NotificationAccess.requestIfUndecided()
+        notificationsAreOff = await NotificationAccess.isDenied()
     }
 
     private func save() {

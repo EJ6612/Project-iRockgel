@@ -5,8 +5,8 @@
 
 import Foundation
 
-/// A checklist's title and date while they are being edited (SRS 4.2.4).
-/// Nothing is saved to the checklist until `apply(to:)`.
+/// A checklist's title, date and links while they are being edited
+/// (SRS 4.2.4). Nothing is saved to the checklist until `apply(to:vendors:)`.
 struct ChecklistDraft: Equatable {
     var title = ""
     /// The due day at midnight, or nil for no date.
@@ -39,6 +39,17 @@ struct ChecklistDraft: Equatable {
                 of: .now
             ) ?? ChecklistDraft.defaultTime
         }
+    }
+
+    /// Two drafts are equal when saving them would give the same checklist.
+    /// So switching Time on, changing it and switching it off again doesn't
+    /// count as an unsaved change.
+    static func == (lhs: ChecklistDraft, rhs: ChecklistDraft) -> Bool {
+        lhs.title == rhs.title
+            && lhs.dueDay == rhs.dueDay
+            && lhs.timeMinutes == rhs.timeMinutes
+            && lhs.remind == rhs.remind
+            && lhs.linkedVendorIDs == rhs.linkedVendorIDs
     }
 
     /// A checklist needs a title (SRS 4.2.4.1).

@@ -218,6 +218,20 @@ struct ChecklistTests {
         #expect(reloaded.remind)
     }
 
+    @Test func switchingTimeOffAgainIsNotAChange() throws {
+        var draft = ChecklistDraft()
+        draft.title = "Test"
+        draft.addDate()
+        let original = draft
+
+        draft.hasTime = true
+        draft.time = try #require(Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: .now))
+        #expect(draft != original)
+
+        draft.hasTime = false
+        #expect(draft == original)
+    }
+
     @Test func removingTheDateClearsTimeAndReminder() {
         var draft = ChecklistDraft()
         draft.addDate()

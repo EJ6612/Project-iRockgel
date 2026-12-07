@@ -65,7 +65,7 @@ struct ChecklistDetailScreen: View {
         }) {
             ChecklistEditorScreen(checklist: checklist, onDeleted: { wasDeleted = true })
         }
-        .alert("Rename Item", isPresented: isRenaming) {
+        .alert("Rename Item", isPresented: Binding(isPresent: $itemBeingRenamed)) {
             TextField("Item", text: $renameText)
             Button("Save") {
                 if let item = itemBeingRenamed {
@@ -122,11 +122,17 @@ struct ChecklistDetailScreen: View {
                 }
 
                 // SRS 4.3.1: add an item at the bottom. The field stays
-                // focused after adding, ready for the next one.
+                // focused after adding, ready for the next one; Done on an
+                // empty field closes the keyboard.
                 TextField("New item", text: $newItemTitle)
                     .focused($isNewItemFieldFocused)
                     .submitLabel(.done)
                     .onSubmit {
+                        guard !newItemTitle.trimmed.isEmpty else {
+                            newItemTitle = ""
+                            isNewItemFieldFocused = false
+                            return
+                        }
                         checklist.addItem(titled: newItemTitle)
                         newItemTitle = ""
                         isNewItemFieldFocused = true
@@ -136,7 +142,7 @@ struct ChecklistDetailScreen: View {
             // SRS 4.2.4.5. Tap one to open its page; links are changed in
             // the editor.
             Section("Linked Vendors") {
-                if checklist.vendors.isEmpty {
+                if checklist.sortedVendors.isEmpty {
                     Text("No linked vendors.")
                         .foregroundStyle(.secondary)
                 } else {
@@ -176,13 +182,6 @@ struct ChecklistDetailScreen: View {
         Button("Delete", systemImage: "trash", role: .destructive) {
             checklist.delete([item])
         }
-    }
-
-    private var isRenaming: Binding<Bool> {
-        Binding(
-            get: { itemBeingRenamed != nil },
-            set: { if !$0 { itemBeingRenamed = nil } }
-        )
     }
 }
 

@@ -29,7 +29,6 @@ struct VendorEditorScreen: View {
 
     /// What the user is typing in the "Other emoji" field.
     @State private var otherEmojiText = ""
-    @State private var isShowingDiscardDialog = false
     @State private var isShowingDeleteDialog = false
     @FocusState private var isNameFocused: Bool
 
@@ -88,28 +87,12 @@ struct VendorEditorScreen: View {
             }
             .navigationTitle(isNewVendor ? "New Vendor" : "Edit Vendor")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: cancel)
-                        .confirmationDialog(
-                            "Discard changes?",
-                            isPresented: $isShowingDiscardDialog,
-                            titleVisibility: .visible
-                        ) {
-                            Button("Discard Changes", role: .destructive) {
-                                dismiss()
-                            }
-                            Button("Keep Editing", role: .cancel) {}
-                        } message: {
-                            Text("Your changes to this vendor will not be saved.")
-                        }
-                }
-
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .disabled(!draft.isValid)
-                }
-            }
+            .editorToolbar(
+                hasUnsavedChanges: hasUnsavedChanges,
+                canSave: draft.isValid,
+                discardMessage: "Your changes to this vendor will not be saved.",
+                onSave: save
+            )
             .confirmationDialog(
                 "Delete this vendor?",
                 isPresented: $isShowingDeleteDialog,
@@ -133,9 +116,6 @@ struct VendorEditorScreen: View {
                 otherEmojiText = ""
             }
         }
-        // Swiping the sheet down would lose unsaved changes, so it is
-        // blocked while there are any. Cancel asks first instead.
-        .interactiveDismissDisabled(hasUnsavedChanges)
     }
 
     /// SRS 3.2.4.2: the type emoji, from the suggestions or any emoji.
@@ -227,14 +207,6 @@ struct VendorEditorScreen: View {
                     }
                 }
             }
-        }
-    }
-
-    private func cancel() {
-        if hasUnsavedChanges {
-            isShowingDiscardDialog = true
-        } else {
-            dismiss()
         }
     }
 

@@ -56,10 +56,7 @@ struct VendorsScreen: View {
             }
             .confirmationDialog(
                 "Delete this vendor?",
-                isPresented: Binding(
-                    get: { vendorToDelete != nil },
-                    set: { if !$0 { vendorToDelete = nil } }
-                ),
+                isPresented: Binding(isPresent: $vendorToDelete),
                 titleVisibility: .visible,
                 presenting: vendorToDelete
             ) { vendor in

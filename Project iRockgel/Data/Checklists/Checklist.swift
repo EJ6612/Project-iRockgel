@@ -75,9 +75,10 @@ final class Checklist {
         }
     }
 
-    /// The linked vendors by name.
+    /// The linked vendors by name. A vendor being deleted is left out, as
+    /// its details can no longer be read.
     var sortedVendors: [Vendor] {
-        vendors.sortedByName
+        vendors.filter { !$0.isGone }.sortedByName
     }
 
     var completedCount: Int {

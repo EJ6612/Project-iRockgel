@@ -21,14 +21,12 @@ enum ContactLinks {
 
     /// Calls the number, or nil if it has no digits.
     static func callURL(phone: String) -> URL? {
-        let number = dialableNumber(phone)
-        return number.contains(where: \.isNumber) ? URL(string: "tel:\(number)") : nil
+        phoneURL(scheme: "tel", phone: phone)
     }
 
     /// Starts a text message to the number, or nil if it has no digits.
     static func textURL(phone: String) -> URL? {
-        let number = dialableNumber(phone)
-        return number.contains(where: \.isNumber) ? URL(string: "sms:\(number)") : nil
+        phoneURL(scheme: "sms", phone: phone)
     }
 
     /// Starts an email to the address, or nil if there is none.
@@ -38,6 +36,12 @@ enum ContactLinks {
               let encoded = address.addingPercentEncoding(withAllowedCharacters: .urlUserAllowed)
         else { return nil }
         return URL(string: "mailto:\(encoded)")
+    }
+
+    private static func phoneURL(scheme: String, phone: String) -> URL? {
+        let number = dialableNumber(phone)
+        guard number.contains(where: \.isNumber) else { return nil }
+        return URL(string: "\(scheme):\(number)")
     }
 
     /// Searches for the address in Maps, or nil if there is none.

@@ -58,10 +58,7 @@ struct ChecklistsScreen: View {
             }
             .confirmationDialog(
                 "Delete this checklist?",
-                isPresented: Binding(
-                    get: { checklistToDelete != nil },
-                    set: { if !$0 { checklistToDelete = nil } }
-                ),
+                isPresented: Binding(isPresent: $checklistToDelete),
                 titleVisibility: .visible,
                 presenting: checklistToDelete
             ) { checklist in

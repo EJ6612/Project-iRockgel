@@ -9,16 +9,13 @@ import Foundation
 /// reminder.
 enum ChecklistFormatting {
     /// The due date, with its time when set: "Sat, Apr 17, 2027 at 3:00 PM"
-    /// or "Sat, Apr 17, 2027".
-    static func dueText(day: Date, timeMinutes: Int?, dueDate: Date) -> String {
-        let dayText = day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
-        guard timeMinutes != nil else { return dayText }
-        return "\(dayText) at \(dueDate.formatted(date: .omitted, time: .shortened))"
-    }
-
+    /// or "Sat, Apr 17, 2027". Nil if no date is set.
     static func dueText(for checklist: Checklist) -> String? {
-        guard let day = checklist.dueDay, let dueDate = checklist.dueDate else { return nil }
-        return dueText(day: day, timeMinutes: checklist.dueTimeMinutes, dueDate: dueDate)
+        guard let dueDate = checklist.dueDate else { return nil }
+
+        let dayText = dueDate.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
+        guard checklist.dueTimeMinutes != nil else { return dayText }
+        return "\(dayText) at \(dueDate.formatted(date: .omitted, time: .shortened))"
     }
 
     /// The countdown to the due day (SRS 4.2.5): "Due today", "Due tomorrow",

@@ -95,7 +95,7 @@ struct VendorDetailScreen: View {
 
             // SRS 3.2.4.7. Tap one to open its page.
             Section("Linked Checklists") {
-                if vendor.checklists.isEmpty {
+                if vendor.sortedChecklists.isEmpty {
                     Text("No linked checklists.")
                         .foregroundStyle(.secondary)
                 } else {

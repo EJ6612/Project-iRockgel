@@ -17,7 +17,6 @@ struct ProfileEditScreen: View {
     @State private var savedProfile: UserProfile
     /// The profile being edited.
     @State private var profile: UserProfile
-    @State private var isShowingDiscardDialog = false
 
     init() {
         let saved = UserProfile.loadSaved()
@@ -44,41 +43,15 @@ struct ProfileEditScreen: View {
             }
             .navigationTitle("Edit Profile")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        if hasUnsavedChanges {
-                            isShowingDiscardDialog = true
-                        } else {
-                            dismiss()
-                        }
-                    }
-                    .confirmationDialog(
-                        "Discard changes?",
-                        isPresented: $isShowingDiscardDialog,
-                        titleVisibility: .visible
-                    ) {
-                        Button("Discard Changes", role: .destructive) {
-                            dismiss()
-                        }
-                        Button("Keep Editing", role: .cancel) {}
-                    } message: {
-                        Text("Your changes to your profile will not be saved.")
-                    }
-                }
-
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        profile.save()
-                        dismiss()
-                    }
-                    .disabled(!profile.isComplete)
-                }
+            .editorToolbar(
+                hasUnsavedChanges: hasUnsavedChanges,
+                canSave: profile.isComplete,
+                discardMessage: "Your changes to your profile will not be saved."
+            ) {
+                profile.save()
+                dismiss()
             }
         }
-        // Swiping the sheet down would lose unsaved changes, so it is
-        // blocked while there are any. Cancel asks first instead.
-        .interactiveDismissDisabled(hasUnsavedChanges)
     }
 }
 

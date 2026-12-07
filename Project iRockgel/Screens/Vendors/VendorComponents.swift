@@ -72,10 +72,7 @@ struct VendorQuickActions: View {
         }
         .alert(
             failureMessage ?? "",
-            isPresented: Binding(
-                get: { failureMessage != nil },
-                set: { if !$0 { failureMessage = nil } }
-            )
+            isPresented: Binding(isPresent: $failureMessage)
         ) {
             Button("OK", role: .cancel) {}
         }

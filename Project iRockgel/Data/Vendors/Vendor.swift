@@ -52,9 +52,10 @@ final class Vendor {
         self.name = name
     }
 
-    /// The linked checklists by title.
+    /// The linked checklists by title. A checklist being deleted is left
+    /// out, as its details can no longer be read.
     var sortedChecklists: [Checklist] {
-        checklists.sortedByTitle
+        checklists.filter { !$0.isGone }.sortedByTitle
     }
 }
 
