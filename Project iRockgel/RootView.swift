@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 /// Shows onboarding until the couple's details are saved, then the full app
 /// (SRS 5.1 and testing b.a, b.f).
@@ -20,7 +21,7 @@ struct RootView: View {
         UserProfile(
             partnerOneName: partnerOneName,
             partnerTwoName: partnerTwoName,
-            weddingDate: WeddingDateText.date(from: weddingDateText)
+            weddingDate: DayText.date(from: weddingDateText)
         ).isComplete
     }
 
@@ -40,4 +41,5 @@ struct RootView: View {
 
 #Preview {
     RootView()
+        .modelContainer(PreviewData.container)
 }

@@ -4,7 +4,6 @@
 //
 
 import SwiftUI
-import UserNotifications
 
 /// The pages after Welcome, in the order the user sees them.
 private enum OnboardingStep: Hashable {
@@ -45,7 +44,7 @@ struct OnboardingScreen: View {
                     NotificationsPage(
                         onAllow: {
                             Task {
-                                await requestNotificationAccess()
+                                await NotificationAccess.requestIfUndecided()
                                 finish()
                             }
                         },
@@ -59,8 +58,7 @@ struct OnboardingScreen: View {
     /// Shows the notifications page if the system hasn't asked yet;
     /// otherwise finishes.
     private func continueFromDetails() async {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        if settings.authorizationStatus == .notDetermined {
+        if await NotificationAccess.isUndecided() {
             // A quick double tap on Continue must not open the page twice.
             if path.last != .notifications {
                 path.append(.notifications)
@@ -68,14 +66,6 @@ struct OnboardingScreen: View {
         } else {
             finish()
         }
-    }
-
-    /// Shows the system's "Allow notifications?" alert. Whatever the user
-    /// answers, onboarding then finishes; they can change it later in
-    /// the Settings app.
-    private func requestNotificationAccess() async {
-        _ = try? await UNUserNotificationCenter.current()
-            .requestAuthorization(options: [.alert, .sound, .badge])
     }
 
     /// Saves the profile, which ends onboarding.

@@ -1,0 +1,220 @@
+//
+//  ChecklistDetailScreen.swift
+//  Project iRockgel
+//
+
+import Foundation
+import SwiftData
+import SwiftUI
+
+/// One checklist's page: its date, countdown, progress and items.
+///
+/// Items are managed right here, and each change is saved straight away
+/// (SRS 4.3): tap to tick or untick, add at the bottom, swipe to delete,
+/// drag or use an item's menu to reorder, and rename from the menu. The
+/// title and date are changed in the editor.
+///
+/// The linked vendors are listed at the bottom; tap one to open its page.
+///
+/// TODO: linked events (SRS 4.2.4.4), once the Schedule tab is built.
+struct ChecklistDetailScreen: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let checklist: Checklist
+
+    @State private var isEditing = false
+    /// Set by the editor when the checklist is deleted, so this page closes
+    /// once the editor has.
+    @State private var wasDeleted = false
+
+    @State private var newItemTitle = ""
+    @FocusState private var isNewItemFieldFocused: Bool
+
+    @State private var itemBeingRenamed: ChecklistItem?
+    @State private var renameText = ""
+
+    var body: some View {
+        // The sheet and alert sit outside the if/else, so the editor stays
+        // open while it deletes the checklist and this page swaps content.
+        Group {
+            if checklist.isGone {
+                ContentUnavailableView(
+                    "Checklist Deleted",
+                    systemImage: "trash",
+                    description: Text("This checklist no longer exists.")
+                )
+            } else {
+                itemsList
+            }
+        }
+        .navigationTitle(checklist.isGone ? "" : checklist.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !checklist.isGone {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit") {
+                        isEditing = true
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $isEditing, onDismiss: {
+            if wasDeleted {
+                dismiss()
+            }
+        }) {
+            ChecklistEditorScreen(checklist: checklist, onDeleted: { wasDeleted = true })
+        }
+        .alert("Rename Item", isPresented: Binding(isPresent: $itemBeingRenamed)) {
+            TextField("Item", text: $renameText)
+            Button("Save") {
+                if let item = itemBeingRenamed {
+                    checklist.rename(item, to: renameText)
+                }
+            }
+            .disabled(renameText.trimmed.isEmpty)
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var itemsList: some View {
+        let items = checklist.sortedItems
+
+        return List {
+            // The date, countdown and progress.
+            if checklist.dueDay != nil || !items.isEmpty {
+                Section {
+                    if let dueText = ChecklistFormatting.dueText(for: checklist),
+                       let dueDay = checklist.dueDay {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(dueText)
+                                // SRS 4.2.5.
+                                Text(ChecklistFormatting.countdownText(dueDay: dueDay))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: checklist.remind ? "bell" : "calendar")
+                        }
+                    }
+
+                    if !items.isEmpty {
+                        ChecklistProgress(checklist: checklist)
+                    }
+                }
+            }
+
+            Section("Items") {
+                ForEach(items) { item in
+                    ChecklistItemRow(item: item) {
+                        checklist.toggle(item)
+                    }
+                    .contextMenu {
+                        itemMenu(for: item, in: items)
+                    }
+                }
+                .onMove { source, destination in
+                    checklist.moveItems(fromOffsets: source, toOffset: destination)
+                }
+                .onDelete { offsets in
+                    checklist.delete(offsets.map { items[$0] })
+                }
+
+                // SRS 4.3.1: add an item at the bottom. The field stays
+                // focused after adding, ready for the next one; Done on an
+                // empty field closes the keyboard.
+                TextField("New item", text: $newItemTitle)
+                    .focused($isNewItemFieldFocused)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        guard !newItemTitle.trimmed.isEmpty else {
+                            newItemTitle = ""
+                            isNewItemFieldFocused = false
+                            return
+                        }
+                        checklist.addItem(titled: newItemTitle)
+                        newItemTitle = ""
+                        isNewItemFieldFocused = true
+                    }
+            }
+
+            // SRS 4.2.4.5. Tap one to open its page; links are changed in
+            // the editor.
+            Section("Linked Vendors") {
+                if checklist.sortedVendors.isEmpty {
+                    Text("No linked vendors.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(checklist.sortedVendors) { vendor in
+                        NavigationLink(value: vendor) {
+                            Label {
+                                Text(vendor.name)
+                            } icon: {
+                                Text(vendor.emoji)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// An item's long-press menu: rename (SRS 4.3.3), move (SRS 4.3.3.3) and
+    /// delete (SRS 4.3.2).
+    @ViewBuilder
+    private func itemMenu(for item: ChecklistItem, in items: [ChecklistItem]) -> some View {
+        Button("Rename", systemImage: "pencil") {
+            renameText = item.title
+            itemBeingRenamed = item
+        }
+
+        Button("Move Up", systemImage: "arrow.up") {
+            checklist.move(item, by: -1)
+        }
+        .disabled(item == items.first)
+
+        Button("Move Down", systemImage: "arrow.down") {
+            checklist.move(item, by: 1)
+        }
+        .disabled(item == items.last)
+
+        Button("Delete", systemImage: "trash", role: .destructive) {
+            checklist.delete([item])
+        }
+    }
+}
+
+/// One item: a tick circle and its text. Completed items are ticked and
+/// crossed out. Tapping anywhere on the row ticks or unticks it.
+private struct ChecklistItemRow: View {
+    let item: ChecklistItem
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(spacing: 12) {
+                Image(systemName: item.isComplete ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(item.isComplete ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+
+                // SRS 4.3.4: the item as plain text.
+                Text(item.title)
+                    .strikethrough(item.isComplete)
+                    .foregroundStyle(item.isComplete ? .secondary : .primary)
+            }
+        }
+        // Read by VoiceOver as one item with its state (SRS 8.4.1).
+        .accessibilityLabel(item.title)
+        .accessibilityValue(item.isComplete ? "Complete" : "Incomplete")
+        .accessibilityHint("Double-tap to mark as \(item.isComplete ? "incomplete" : "complete")")
+    }
+}
+
+#Preview {
+    NavigationStack {
+        ChecklistDetailScreen(checklist: PreviewData.sampleChecklist)
+            .planningDestinations()
+    }
+    .modelContainer(PreviewData.container)
+}

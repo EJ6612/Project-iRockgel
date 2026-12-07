@@ -3,6 +3,7 @@
 //  Project iRockgel
 //
 
+import Foundation
 import SwiftUI
 
 /// The couple's basic information as form sections: both partners' names

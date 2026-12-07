@@ -1,0 +1,61 @@
+//
+//  VendorDraft.swift
+//  Project iRockgel
+//
+
+import Foundation
+
+/// A vendor's details while they are being edited (SRS 3.2.4). Nothing is
+/// saved to the vendor until `apply(to:checklists:)`.
+struct VendorDraft: Equatable {
+    var name = ""
+    var emoji = Vendor.defaultEmoji
+    var phone = ""
+    var isTextable = false
+    var email = ""
+    var address = ""
+    var notes = ""
+    /// The `id`s of the checklists to link (SRS 3.2.4.7).
+    var linkedChecklistIDs: Set<UUID> = []
+
+    init() {}
+
+    init(vendor: Vendor) {
+        name = vendor.name
+        emoji = vendor.emoji
+        phone = vendor.phone
+        isTextable = vendor.isTextable
+        email = vendor.email
+        address = vendor.address
+        notes = vendor.notes
+        linkedChecklistIDs = Set(vendor.checklists.map(\.id))
+    }
+
+    /// A vendor needs a name (SRS 3.2.4.1).
+    var isValid: Bool {
+        !name.trimmed.isEmpty
+    }
+
+    /// Links the checklist if it isn't linked, or unlinks it if it is.
+    mutating func toggleLink(to checklist: Checklist) {
+        if linkedChecklistIDs.contains(checklist.id) {
+            linkedChecklistIDs.remove(checklist.id)
+        } else {
+            linkedChecklistIDs.insert(checklist.id)
+        }
+    }
+
+    /// Copies the draft into `vendor`.
+    ///
+    /// - Parameter checklists: every checklist, to find the linked ones in.
+    func apply(to vendor: Vendor, checklists: [Checklist]) {
+        vendor.name = name.trimmed
+        vendor.emoji = emoji
+        vendor.phone = phone.trimmed
+        vendor.isTextable = isTextable
+        vendor.email = email.trimmed
+        vendor.address = address.trimmed
+        vendor.notes = notes.trimmed
+        vendor.checklists = checklists.filter { linkedChecklistIDs.contains($0.id) }
+    }
+}

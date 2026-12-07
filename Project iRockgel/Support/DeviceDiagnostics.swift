@@ -71,7 +71,7 @@ enum DeviceDiagnostics {
     /// The email body: the user's description, then the details they chose
     /// to include.
     static func emailBody(problemDescription: String, includedItems: [DiagnosticItem]) -> String {
-        let description = problemDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        let description = problemDescription.trimmed
         var lines = [
             "Describe the problem:",
             description.isEmpty ? "(not provided)" : description
