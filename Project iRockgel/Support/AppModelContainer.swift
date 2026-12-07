@@ -11,7 +11,8 @@ enum AppModelContainer {
     /// Every kind of saved record. Add new models here.
     static let schema = Schema([
         Checklist.self,
-        ChecklistItem.self
+        ChecklistItem.self,
+        Vendor.self
     ])
 
     static let shared: ModelContainer = {

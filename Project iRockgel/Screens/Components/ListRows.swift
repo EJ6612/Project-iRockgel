@@ -45,6 +45,32 @@ struct ExternalLinkRow: View {
     }
 }
 
+/// A row for linking or unlinking something in an editor, with a tick
+/// when it is linked. The whole row is tappable.
+struct LinkToggleRow: View {
+    let title: String
+    let isLinked: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(.primary)
+                Spacer()
+                if isLinked {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .fontWeight(.semibold)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        // VoiceOver reads it as a selectable item, selected when linked.
+        .accessibilityAddTraits(isLinked ? .isSelected : [])
+    }
+}
+
 #Preview {
     List {
         SubtitledText(title: "Title", subtitle: "Subtitle")
@@ -53,5 +79,7 @@ struct ExternalLinkRow: View {
             subtitle: "View the project on GitHub",
             destination: AppInfo.repositoryURL
         )
+        LinkToggleRow(title: "Linked", isLinked: true) {}
+        LinkToggleRow(title: "Not linked", isLinked: false) {}
     }
 }

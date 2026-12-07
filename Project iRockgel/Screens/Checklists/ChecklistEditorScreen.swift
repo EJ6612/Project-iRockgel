@@ -10,17 +10,18 @@ import UIKit
 import UserNotifications
 
 /// The sheet for adding a new checklist or editing one (SRS 4.2.1, 4.2.3,
-/// 4.2.4): its title and its optional date, time and reminder. Items are
-/// added on the checklist's own page.
+/// 4.2.4): its title, its optional date, time and reminder, and its linked
+/// vendors. Items are added on the checklist's own page.
 ///
 /// Like Edit Profile, nothing is saved until Save is tapped, and cancelling
 /// with unsaved changes asks first.
 ///
-/// TODO: linked events and vendors (SRS 4.2.4.4, 4.2.4.5).
+/// TODO: linked events (SRS 4.2.4.4), once the Schedule tab is built.
 struct ChecklistEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
+    @Query private var vendors: [Vendor]
 
     /// The checklist being edited, or nil for a new one.
     private let checklist: Checklist?
@@ -76,6 +77,23 @@ struct ChecklistEditorScreen: View {
                 }
 
                 dateSection
+
+                // SRS 4.2.4.5: tick the vendors to link.
+                Section("Linked Vendors") {
+                    if vendors.isEmpty {
+                        Text("No vendors yet. Add them in the Vendors tab to link them here.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(vendors.sortedByName) { vendor in
+                            LinkToggleRow(
+                                title: "\(vendor.emoji) \(vendor.name)",
+                                isLinked: draft.linkedVendorIDs.contains(vendor.id)
+                            ) {
+                                draft.toggleLink(to: vendor)
+                            }
+                        }
+                    }
+                }
 
                 // SRS 4.2.2: delete (editing only).
                 if !isNewChecklist {
@@ -227,7 +245,7 @@ struct ChecklistEditorScreen: View {
             modelContext.insert(target)
         }
 
-        draft.apply(to: target)
+        draft.apply(to: target, vendors: vendors)
         try? modelContext.save()
         ChecklistReminders.update(for: target)
 

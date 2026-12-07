@@ -13,17 +13,9 @@ struct ChecklistsScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var checklists: [Checklist]
 
-    @State private var path: [Checklist] = []
+    @State private var path = NavigationPath()
     @State private var isAddingChecklist = false
     @State private var checklistToDelete: Checklist?
-
-    /// Sorted here rather than by the query, so capital and small letters
-    /// sort together ("apples" before "Bread").
-    private var sortedChecklists: [Checklist] {
-        checklists.sorted {
-            $0.title.localizedStandardCompare($1.title) == .orderedAscending
-        }
-    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -35,7 +27,7 @@ struct ChecklistsScreen: View {
                         Text("Tap + to create your first one.")
                     }
                 } else {
-                    List(sortedChecklists) { checklist in
+                    List(checklists.sortedByTitle) { checklist in
                         NavigationLink(value: checklist) {
                             ChecklistRow(checklist: checklist)
                         }
@@ -58,9 +50,7 @@ struct ChecklistsScreen: View {
                     }
                 }
             }
-            .navigationDestination(for: Checklist.self) { checklist in
-                ChecklistDetailScreen(checklist: checklist)
-            }
+            .planningDestinations()
             // SRS 4.2.1: a new checklist opens its page once saved, ready
             // for items.
             .sheet(isPresented: $isAddingChecklist) {

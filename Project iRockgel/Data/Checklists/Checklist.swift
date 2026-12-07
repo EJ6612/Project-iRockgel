@@ -8,10 +8,10 @@ import SwiftData
 
 /// A checklist, e.g. "Pack for the honeymoon" (SRS 4.2).
 ///
-/// Deleting a checklist deletes its items too.
+/// Deleting a checklist deletes its items too, and removes it from any
+/// vendor it was linked to (SRS 1.4.1).
 ///
-/// TODO: linked events and vendors (SRS 4.2.4.4, 4.2.4.5), once the
-/// Schedule and Vendors tabs are built.
+/// TODO: linked events (SRS 4.2.4.4), once the Schedule tab is built.
 @Model
 final class Checklist {
     /// A stable ID, used for its reminder and, later, for backups.
@@ -36,14 +36,12 @@ final class Checklist {
     @Relationship(deleteRule: .cascade, inverse: \ChecklistItem.checklist)
     var items: [ChecklistItem] = []
 
+    /// SRS 4.2.4.5: the vendors this checklist is linked to. The same links
+    /// as each vendor's `checklists`. Unordered: use `sortedVendors`.
+    var vendors: [Vendor] = []
+
     init(title: String) {
         self.title = title
-    }
-
-    /// True once the checklist has been deleted. Its details must not be
-    /// read then: SwiftData no longer has them.
-    var isGone: Bool {
-        isDeleted || modelContext == nil
     }
 
     /// The due day at midnight, or nil if no date is set.
@@ -77,6 +75,11 @@ final class Checklist {
         }
     }
 
+    /// The linked vendors by name.
+    var sortedVendors: [Vendor] {
+        vendors.sortedByName
+    }
+
     var completedCount: Int {
         items.count(where: \.isComplete)
     }
@@ -99,5 +102,13 @@ final class ChecklistItem {
     init(title: String, position: Int) {
         self.title = title
         self.position = position
+    }
+}
+
+extension Array where Element == Checklist {
+    /// The checklists by title, as the Checklists tab lists them. Capital
+    /// and small letters sort together ("apples" before "Bread").
+    var sortedByTitle: [Checklist] {
+        sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 }

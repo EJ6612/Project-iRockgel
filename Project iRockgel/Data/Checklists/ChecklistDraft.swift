@@ -15,6 +15,8 @@ struct ChecklistDraft: Equatable {
     /// The time of day when `hasTime` is on. Only its hour and minute count.
     var time = ChecklistDraft.defaultTime
     var remind = false
+    /// The `id`s of the vendors to link (SRS 4.2.4.5).
+    var linkedVendorIDs: Set<UUID> = []
 
     /// 9:00 AM today: where the time picker starts.
     static var defaultTime: Date {
@@ -27,6 +29,7 @@ struct ChecklistDraft: Equatable {
         title = checklist.title
         dueDay = checklist.dueDay
         remind = checklist.remind
+        linkedVendorIDs = Set(checklist.vendors.map(\.id))
         if let minutes = checklist.dueTimeMinutes {
             hasTime = true
             time = Calendar.current.date(
@@ -74,11 +77,23 @@ struct ChecklistDraft: Equatable {
         remind = false
     }
 
+    /// Links the vendor if it isn't linked, or unlinks it if it is.
+    mutating func toggleLink(to vendor: Vendor) {
+        if linkedVendorIDs.contains(vendor.id) {
+            linkedVendorIDs.remove(vendor.id)
+        } else {
+            linkedVendorIDs.insert(vendor.id)
+        }
+    }
+
     /// Copies the draft into `checklist`.
-    func apply(to checklist: Checklist) {
+    ///
+    /// - Parameter vendors: every vendor, to find the linked ones in.
+    func apply(to checklist: Checklist, vendors: [Vendor]) {
         checklist.title = title.trimmed
         checklist.dueDayText = dueDay.map(DayText.text(from:))
         checklist.dueTimeMinutes = timeMinutes
         checklist.remind = dueDay != nil && remind
+        checklist.vendors = vendors.filter { linkedVendorIDs.contains($0.id) }
     }
 }

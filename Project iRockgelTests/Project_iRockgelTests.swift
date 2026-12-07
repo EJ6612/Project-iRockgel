@@ -203,7 +203,7 @@ struct ChecklistTests {
         draft.hasTime = true
         draft.time = try #require(Calendar.current.date(bySettingHour: 8, minute: 5, second: 0, of: .now))
         draft.remind = true
-        draft.apply(to: checklist)
+        draft.apply(to: checklist, vendors: [])
 
         #expect(checklist.title == "New title")
         #expect(checklist.dueDayText == "2027-04-17")
@@ -227,7 +227,7 @@ struct ChecklistTests {
 
         let checklist = Checklist(title: "Test")
         draft.title = "Test"
-        draft.apply(to: checklist)
+        draft.apply(to: checklist, vendors: [])
         #expect(checklist.dueDayText == nil)
         #expect(checklist.dueTimeMinutes == nil)
         #expect(!checklist.remind)
@@ -243,5 +243,127 @@ struct ChecklistTests {
         #expect(try countdown("2027-04-22") == "12 days left")
         #expect(try countdown("2027-04-09") == "Due yesterday")
         #expect(try countdown("2027-04-07") == "3 days ago")
+    }
+}
+
+@MainActor
+struct VendorTests {
+    private let container: ModelContainer
+
+    init() throws {
+        container = try ModelContainer(
+            for: AppModelContainer.schema,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+    }
+
+    @Test func draftRoundTrips() {
+        let vendor = Vendor(name: "Old")
+        var draft = VendorDraft(vendor: vendor)
+        draft.name = "  Golden Hour  "
+        draft.emoji = "📷"
+        draft.phone = " 555-0100 "
+        draft.isTextable = true
+        draft.email = "hello@example.com"
+        draft.address = "1 Main St"
+        draft.notes = "Deposit paid"
+        draft.apply(to: vendor, checklists: [])
+
+        #expect(vendor.name == "Golden Hour")
+        #expect(vendor.phone == "555-0100")
+        #expect(vendor.emoji == "📷")
+        #expect(vendor.isTextable)
+        #expect(VendorDraft(vendor: vendor).name == "Golden Hour")
+    }
+
+    @Test func nameIsRequired() {
+        var draft = VendorDraft()
+        #expect(!draft.isValid)
+        draft.name = "   "
+        #expect(!draft.isValid)
+        draft.name = "Florist"
+        #expect(draft.isValid)
+    }
+
+    @Test func linksWorkBothWays() throws {
+        let context = container.mainContext
+        let vendor = Vendor(name: "Florist")
+        let flowers = Checklist(title: "Flowers")
+        let cake = Checklist(title: "Cake")
+        context.insert(vendor)
+        context.insert(flowers)
+        context.insert(cake)
+
+        var draft = VendorDraft(vendor: vendor)
+        draft.toggleLink(to: flowers)
+        draft.apply(to: vendor, checklists: [flowers, cake])
+        try context.save()
+
+        #expect(vendor.checklists.map(\.title) == ["Flowers"])
+        #expect(flowers.vendors.map(\.name) == ["Florist"])
+        #expect(cake.vendors.isEmpty)
+
+        // Unlinking from the checklist's side.
+        var checklistDraft = ChecklistDraft(checklist: flowers)
+        #expect(checklistDraft.linkedVendorIDs == [vendor.id])
+        checklistDraft.toggleLink(to: vendor)
+        checklistDraft.apply(to: flowers, vendors: [vendor])
+        try context.save()
+        #expect(vendor.checklists.isEmpty)
+    }
+
+    @Test func deletingRemovesLinks() throws {
+        let context = container.mainContext
+        let vendor = Vendor(name: "Florist")
+        let checklist = Checklist(title: "Flowers")
+        context.insert(vendor)
+        context.insert(checklist)
+        vendor.checklists = [checklist]
+        try context.save()
+
+        // SRS 1.4.1: the other item no longer shows the link.
+        VendorStore.delete(vendor, in: context)
+        #expect(checklist.vendors.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("📷", "📷"),
+        ("abc📷", "📷"),
+        ("💐🎂", "🎂"),
+        ("✉️", "✉️"),
+        ("👍🏽", "👍🏽")
+    ])
+    func emojiIsKept(text: String, expected: String) {
+        #expect(VendorTypes.lastEmoji(in: text) == expected)
+    }
+
+    @Test(arguments: ["", "abc", "123", "#*"])
+    func nonEmojiIsIgnored(text: String) {
+        #expect(VendorTypes.lastEmoji(in: text) == nil)
+    }
+}
+
+@MainActor
+struct ContactLinksTests {
+    @Test func phoneLinks() {
+        #expect(ContactLinks.callURL(phone: "+1 (555) 010-0199")?.absoluteString == "tel:+15550100199")
+        #expect(ContactLinks.textURL(phone: "555 0100")?.absoluteString == "sms:5550100")
+        #expect(ContactLinks.callURL(phone: "") == nil)
+        #expect(ContactLinks.callURL(phone: "call me") == nil)
+        #expect(ContactLinks.callURL(phone: "+") == nil)
+    }
+
+    @Test func emailLink() {
+        #expect(ContactLinks.emailURL(email: " hello@example.com ")?.absoluteString == "mailto:hello@example.com")
+        #expect(ContactLinks.emailURL(email: "  ") == nil)
+    }
+
+    @Test func mapsLink() throws {
+        let url = try #require(ContactLinks.mapsURL(address: "1 Main St, Springfield"))
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == "q" }?.value
+        #expect(url.host == "maps.apple.com")
+        #expect(query == "1 Main St, Springfield")
+        #expect(ContactLinks.mapsURL(address: "") == nil)
     }
 }

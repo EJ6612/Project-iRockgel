@@ -15,11 +15,25 @@ enum PreviewData {
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true)
             )
             container.mainContext.insert(sampleChecklist)
+            container.mainContext.insert(sampleVendor)
+            sampleVendor.checklists = [sampleChecklist]
+            container.mainContext.insert(Vendor(name: "Rose & Stem Florist"))
             container.mainContext.insert(Checklist(title: "Honeymoon packing"))
             return container
         } catch {
             fatalError("Could not create the preview data store: \(error)")
         }
+    }()
+
+    static let sampleVendor: Vendor = {
+        let vendor = Vendor(name: "Golden Hour Photography")
+        vendor.emoji = "📷"
+        vendor.phone = "(555) 010-0199"
+        vendor.isTextable = true
+        vendor.email = "hello@example.com"
+        vendor.address = "1 Infinite Loop, Cupertino, CA"
+        vendor.notes = "Deposit paid. Final payment due a week before."
+        return vendor
     }()
 
     static let sampleChecklist: Checklist = {
