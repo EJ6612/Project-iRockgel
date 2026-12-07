@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 /// Shows onboarding until the couple's details are saved, then the full app
 /// (SRS 5.1 and testing b.a, b.f).

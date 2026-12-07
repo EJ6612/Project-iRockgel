@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 /// The four sections in the bottom navigation strip (SRS 1.1.3).
 enum AppTab: Hashable {
