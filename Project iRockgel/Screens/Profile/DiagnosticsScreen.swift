@@ -47,12 +47,7 @@ struct DiagnosticsScreen: View {
             Section {
                 ForEach(diagnosticItems) { item in
                     Toggle(isOn: binding(for: item)) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.label)
-                            Text(item.value)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                        SubtitledText(title: item.label, subtitle: item.value)
                     }
                 }
             } header: {

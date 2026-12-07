@@ -52,9 +52,9 @@ struct ProfileScreen: View {
 
                 // SRS 6.3: About.
                 Section("About") {
-                    LabeledContent("App Name", value: AppInfo.name)        // 6.3.2
-                    LabeledContent("Version", value: AppInfo.version)      // 6.3.3
-                    LabeledContent("Developer", value: AppInfo.developerName) // 6.3.1
+                    LabeledContent("App Name", value: AppInfo.name)            // 6.3.2
+                    LabeledContent("Version", value: AppInfo.version)          // 6.3.3
+                    LabeledContent("Developer", value: AppInfo.developerName)  // 6.3.1
 
                     // 6.3.4: the repository, opened in Safari.
                     ExternalLinkRow(
@@ -64,7 +64,6 @@ struct ProfileScreen: View {
                     )
                     ExternalLinkRow(
                         title: "Privacy Policy",
-                        subtitle: nil,
                         destination: AppInfo.privacyPolicyURL
                     )
 
@@ -72,12 +71,10 @@ struct ProfileScreen: View {
                     NavigationLink {
                         OpenSourceLibrariesScreen()
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Open-Source Libraries")
-                            Text("Libraries used to build this app")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                        SubtitledText(
+                            title: "Open-Source Libraries",
+                            subtitle: "Libraries used to build this app"
+                        )
                     }
                 }
 
@@ -87,12 +84,10 @@ struct ProfileScreen: View {
                         DiagnosticsScreen()
                     } label: {
                         Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Send Diagnostics")
-                                Text("Email the developer about a problem")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
+                            SubtitledText(
+                                title: "Send Diagnostics",
+                                subtitle: "Email the developer about a problem"
+                            )
                         } icon: {
                             Image(systemName: "ladybug")
                         }
@@ -143,36 +138,6 @@ private struct WeddingInfoRow: View {
         .padding(.vertical, 4)
         // Read as one item by VoiceOver (SRS 8.4.1).
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A row that opens a web page in Safari, marked with an arrow icon.
-private struct ExternalLinkRow: View {
-    let title: String
-    let subtitle: String?
-    let destination: URL
-
-    var body: some View {
-        Link(destination: destination) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .foregroundStyle(.primary)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Spacer()
-
-                // Decorative: VoiceOver already announces a link.
-                Image(systemName: "arrow.up.right.square")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
-        }
     }
 }
 

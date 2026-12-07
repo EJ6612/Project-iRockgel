@@ -45,21 +45,11 @@ struct OpenSourceLibrariesScreen: View {
         List {
             Section {
                 ForEach(libraries) { library in
-                    Link(destination: library.url) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(library.name)
-                                    .foregroundStyle(.primary)
-                                Text(library.detail)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "arrow.up.right.square")
-                                .foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
-                        }
-                    }
+                    ExternalLinkRow(
+                        title: library.name,
+                        subtitle: library.detail,
+                        destination: library.url
+                    )
                 }
             } footer: {
                 Text("This app uses no third-party libraries. It is built only with Apple's frameworks, which are part of iOS.")

@@ -61,7 +61,10 @@ struct OnboardingScreen: View {
     private func continueFromDetails() async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         if settings.authorizationStatus == .notDetermined {
-            path.append(.notifications)
+            // A quick double tap on Continue must not open the page twice.
+            if path.last != .notifications {
+                path.append(.notifications)
+            }
         } else {
             finish()
         }
@@ -93,12 +96,7 @@ private struct WelcomePage: View {
             title: "Welcome to \(AppInfo.name)",
             message: "Plan your wedding in one place: your schedule, vendors and checklists. Everything stays on this iPhone."
         ) {
-            Button(action: onGetStarted) {
-                Text("Get Started")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            WideProminentButton("Get Started", action: onGetStarted)
         }
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -128,13 +126,8 @@ private struct DetailsPage: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Button(action: onContinue) {
-                    Text("Continue")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!profile.isComplete)
+                WideProminentButton("Continue", action: onContinue)
+                    .disabled(!profile.isComplete)
             }
             .padding()
             .background(.bar)
@@ -154,12 +147,7 @@ private struct NotificationsPage: View {
             message: "Allow notifications so the app can remind you before your events."
         ) {
             VStack(spacing: 8) {
-                Button(action: onAllow) {
-                    Text("Allow Notifications")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                WideProminentButton("Allow Notifications", action: onAllow)
 
                 Button("Not Now", action: onSkip)
                     .controlSize(.large)
@@ -208,6 +196,26 @@ private struct OnboardingPage<Buttons: View>: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
         }
+    }
+}
+
+/// A large, filled, full-width button for a page's main action.
+private struct WideProminentButton: View {
+    let title: String
+    let action: () -> Void
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
     }
 }
 

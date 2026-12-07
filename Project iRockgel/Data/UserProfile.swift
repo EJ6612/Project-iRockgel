@@ -29,15 +29,12 @@ struct UserProfile: Equatable {
 
     /// True when every required detail is filled in (SRS 5.2).
     var isComplete: Bool {
-        !partnerOneName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !partnerTwoName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && weddingDate != nil
+        !partnerOneName.trimmed.isEmpty && !partnerTwoName.trimmed.isEmpty && weddingDate != nil
     }
 
     /// Both names joined with "&", leaving out any that are blank.
     var coupleNames: String {
-        [partnerOneName, partnerTwoName]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        [partnerOneName.trimmed, partnerTwoName.trimmed]
             .filter { !$0.isEmpty }
             .joined(separator: " & ")
     }
@@ -56,14 +53,8 @@ struct UserProfile: Equatable {
     /// Saves the profile. Screens that read these keys with `@AppStorage`
     /// update straight away.
     func save(to defaults: UserDefaults = .standard) {
-        defaults.set(
-            partnerOneName.trimmingCharacters(in: .whitespacesAndNewlines),
-            forKey: StorageKeys.partnerOneName
-        )
-        defaults.set(
-            partnerTwoName.trimmingCharacters(in: .whitespacesAndNewlines),
-            forKey: StorageKeys.partnerTwoName
-        )
+        defaults.set(partnerOneName.trimmed, forKey: StorageKeys.partnerOneName)
+        defaults.set(partnerTwoName.trimmed, forKey: StorageKeys.partnerTwoName)
         defaults.set(
             weddingDate.map(WeddingDateText.text(from:)) ?? "",
             forKey: StorageKeys.weddingDate
@@ -71,28 +62,53 @@ struct UserProfile: Equatable {
     }
 }
 
+private extension String {
+    /// The text without spaces or line breaks at either end.
+    var trimmed: String {
+        trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
 /// Converts the wedding date to and from the text it is saved as: an ISO
 /// date such as "2027-04-17", the same format the Android app saves.
 ///
-/// A date with no time or time zone means the wedding stays on the same day
-/// if the phone changes time zone.
+/// Saving a plain day, with no time or time zone, keeps the wedding on the
+/// same day if the phone changes time zone.
 enum WeddingDateText {
-    private static let formatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .autoupdatingCurrent
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
+    /// Always the Gregorian calendar, whatever calendar the phone uses, so
+    /// the saved text means the same day everywhere.
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        return calendar
+    }
 
-    /// The date at midnight local time, or nil for empty or unreadable text.
+    /// The start of that day in local time, or nil for empty, unreadable or
+    /// impossible dates such as "2027-02-30".
+    ///
+    /// Built from date components rather than with a DateFormatter, which
+    /// returns nil for days whose midnight is skipped by a daylight saving
+    /// change in some time zones.
     static func date(from text: String) -> Date? {
-        text.isEmpty ? nil : formatter.date(from: text)
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3,
+              parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2])
+        else { return nil }
+
+        let components = DateComponents(year: year, month: month, day: day)
+        guard components.isValidDate(in: calendar),
+              let date = calendar.date(from: components)
+        else { return nil }
+        return calendar.startOfDay(for: date)
     }
 
     static func text(from date: Date) -> String {
-        formatter.string(from: date)
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(
+            format: "%04d-%02d-%02d",
+            components.year ?? 0, components.month ?? 0, components.day ?? 0
+        )
     }
 
     /// The date in the user's language, e.g. "Saturday, April 17, 2027".
