@@ -203,7 +203,7 @@ struct ChecklistTests {
         draft.hasTime = true
         draft.time = try #require(Calendar.current.date(bySettingHour: 8, minute: 5, second: 0, of: .now))
         draft.remind = true
-        draft.apply(to: checklist, vendors: [])
+        draft.apply(to: checklist, vendors: [], events: [])
 
         #expect(checklist.title == "New title")
         #expect(checklist.dueDayText == "2027-04-17")
@@ -241,7 +241,7 @@ struct ChecklistTests {
 
         let checklist = Checklist(title: "Test")
         draft.title = "Test"
-        draft.apply(to: checklist, vendors: [])
+        draft.apply(to: checklist, vendors: [], events: [])
         #expect(checklist.dueDayText == nil)
         #expect(checklist.dueTimeMinutes == nil)
         #expect(!checklist.remind)
@@ -281,7 +281,7 @@ struct VendorTests {
         draft.email = "hello@example.com"
         draft.address = "1 Main St"
         draft.notes = "Deposit paid"
-        draft.apply(to: vendor, checklists: [])
+        draft.apply(to: vendor, checklists: [], events: [])
 
         #expect(vendor.name == "Golden Hour")
         #expect(vendor.phone == "555-0100")
@@ -310,7 +310,7 @@ struct VendorTests {
 
         var draft = VendorDraft(vendor: vendor)
         draft.toggleLink(to: flowers)
-        draft.apply(to: vendor, checklists: [flowers, cake])
+        draft.apply(to: vendor, checklists: [flowers, cake], events: [])
         try context.save()
 
         #expect(vendor.checklists.map(\.title) == ["Flowers"])
@@ -321,7 +321,7 @@ struct VendorTests {
         var checklistDraft = ChecklistDraft(checklist: flowers)
         #expect(checklistDraft.linkedVendorIDs == [vendor.id])
         checklistDraft.toggleLink(to: vendor)
-        checklistDraft.apply(to: flowers, vendors: [vendor])
+        checklistDraft.apply(to: flowers, vendors: [vendor], events: [])
         try context.save()
         #expect(vendor.checklists.isEmpty)
     }

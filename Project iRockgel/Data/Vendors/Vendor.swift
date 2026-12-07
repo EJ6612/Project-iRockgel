@@ -9,10 +9,8 @@ import SwiftData
 /// A wedding vendor, e.g. the florist or photographer (SRS 3.2), with the
 /// properties from SRS 3.2.4.
 ///
-/// Deleting a vendor removes it from any checklist it was linked to
-/// (SRS 1.4.1).
-///
-/// TODO: linked events (SRS 3.2.4.6), once the Schedule tab is built.
+/// Deleting a vendor removes it from any event or checklist it was linked
+/// to (SRS 1.4.1).
 @Model
 final class Vendor {
     /// The type emoji a new vendor starts with, as on Android. Keep it the
@@ -48,6 +46,10 @@ final class Vendor {
     @Relationship(deleteRule: .nullify, inverse: \Checklist.vendors)
     var checklists: [Checklist] = []
 
+    /// SRS 3.2.4.6: the events this vendor is linked to. The same links as
+    /// each event's `vendors`. Unordered: use `sortedEvents`.
+    var events: [Event] = []
+
     init(name: String) {
         self.name = name
     }
@@ -56,6 +58,11 @@ final class Vendor {
     /// out, as its details can no longer be read.
     var sortedChecklists: [Checklist] {
         checklists.filter { !$0.isGone }.sortedByTitle
+    }
+
+    /// The linked events, earliest first, leaving out any being deleted.
+    var sortedEvents: [Event] {
+        events.filter { !$0.isGone }.sortedByStart
     }
 }
 

@@ -12,15 +12,20 @@ enum AppModelContainer {
     static let schema = Schema([
         Checklist.self,
         ChecklistItem.self,
-        Vendor.self
+        Vendor.self,
+        Event.self,
+        EventCategory.self
     ])
 
     static let shared: ModelContainer = {
         do {
-            return try ModelContainer(
+            let container = try ModelContainer(
                 for: schema,
                 configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
             )
+            // "Other" and the ready-made event categories (SRS 2.4).
+            CategorySeeder.seedIfNeeded(in: container.mainContext)
+            return container
         } catch {
             fatalError("Could not open the app's data store: \(error)")
         }

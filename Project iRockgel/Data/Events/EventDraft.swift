@@ -1,0 +1,122 @@
+//
+//  EventDraft.swift
+//  Project iRockgel
+//
+
+import Foundation
+
+/// An event's details while they are being edited (SRS 2.2.4). Nothing is
+/// saved to the event until `apply(to:categories:vendors:checklists:)`.
+struct EventDraft: Equatable {
+    var title = ""
+
+    /// Changing the start moves the end with it, keeping the event's length,
+    /// as calendar apps do.
+    var start: Date {
+        didSet {
+            guard start != oldValue else { return }
+            end = start.addingTimeInterval(end.timeIntervalSince(oldValue))
+        }
+    }
+    var end: Date
+
+    /// The category's `id`. "other" when it has none.
+    var categoryID = EventCategory.otherID
+
+    /// Minutes before the start, or nil for none. Unused with a custom time.
+    var reminderMinutesBefore: Int?
+    /// A reminder date and time picked by the user, or nil.
+    var customReminderAt: Date?
+
+    var location = ""
+    var notes = ""
+    var linkedVendorIDs: Set<UUID> = []
+    var linkedChecklistIDs: Set<UUID> = []
+
+    /// A new event on `day`, from 9:00 to 10:00 AM.
+    init(day: Date, calendar: Calendar = .current) {
+        let dayStart = calendar.startOfDay(for: day)
+        let nineAM = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: dayStart) ?? dayStart
+        start = nineAM
+        end = calendar.date(byAdding: .hour, value: 1, to: nineAM) ?? nineAM
+    }
+
+    init(event: Event) {
+        title = event.title
+        start = event.start
+        end = event.end
+        categoryID = event.categoryID
+        reminderMinutesBefore = event.reminderMinutesBefore
+        customReminderAt = event.customReminderAt
+        location = event.location
+        notes = event.notes
+        linkedVendorIDs = Set(event.vendors.map(\.id))
+        linkedChecklistIDs = Set(event.checklists.map(\.id))
+    }
+
+    /// An event needs a title (SRS 2.2.4.1), and can't end before it starts.
+    var isValid: Bool {
+        !title.trimmed.isEmpty && endIsValid
+    }
+
+    var endIsValid: Bool {
+        end >= start
+    }
+
+    var hasCustomReminder: Bool {
+        customReminderAt != nil
+    }
+
+    /// When the reminder would go off, or nil if there is none.
+    var reminderDate: Date? {
+        if let customReminderAt {
+            return customReminderAt
+        }
+        guard let reminderMinutesBefore else { return nil }
+        return Calendar.current.date(byAdding: .minute, value: -reminderMinutesBefore, to: start)
+    }
+
+    /// Switches to a reminder `minutes` before the start (nil for none).
+    mutating func chooseReminder(minutesBefore minutes: Int?) {
+        reminderMinutesBefore = minutes
+        customReminderAt = nil
+    }
+
+    /// Switches to a custom reminder, starting an hour before the event.
+    mutating func chooseCustomReminder() {
+        customReminderAt = Calendar.current.date(byAdding: .hour, value: -1, to: start) ?? start
+        reminderMinutesBefore = nil
+    }
+
+    mutating func toggleLink(to vendor: Vendor) {
+        linkedVendorIDs.formSymmetricDifference([vendor.id])
+    }
+
+    mutating func toggleLink(to checklist: Checklist) {
+        linkedChecklistIDs.formSymmetricDifference([checklist.id])
+    }
+
+    /// Copies the draft into `event`.
+    ///
+    /// - Parameters:
+    ///   - categories: every category, to find the chosen one in.
+    ///   - vendors: every vendor, to find the linked ones in.
+    ///   - checklists: every checklist, to find the linked ones in.
+    func apply(
+        to event: Event,
+        categories: [EventCategory],
+        vendors: [Vendor],
+        checklists: [Checklist]
+    ) {
+        event.title = title.trimmed
+        event.start = start
+        event.end = max(end, start)
+        event.category = categories.first { $0.id == categoryID }
+        event.reminderMinutesBefore = customReminderAt == nil ? reminderMinutesBefore : nil
+        event.customReminderAt = customReminderAt
+        event.location = location.trimmed
+        event.notes = notes.trimmed
+        event.vendors = vendors.filter { linkedVendorIDs.contains($0.id) }
+        event.checklists = checklists.filter { linkedChecklistIDs.contains($0.id) }
+    }
+}

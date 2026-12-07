@@ -7,10 +7,8 @@ import SwiftData
 import SwiftUI
 
 /// The full vendor page (SRS 3.1.3.1.6, testing e.g): every detail, the
-/// contact buttons and the linked checklists, each of which opens its page.
-/// Editing happens in the editor, opened with Edit.
-///
-/// TODO: linked events (SRS 3.2.4.6), once the Schedule tab is built.
+/// contact buttons and the linked checklists and events, each of which opens
+/// its page. Editing happens in the editor, opened with Edit.
 struct VendorDetailScreen: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -109,6 +107,9 @@ struct VendorDetailScreen: View {
                     }
                 }
             }
+
+            // SRS 3.2.4.6.
+            LinkedEventsSection(events: vendor.sortedEvents)
         }
     }
 }
