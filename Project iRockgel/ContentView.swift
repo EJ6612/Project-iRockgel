@@ -6,50 +6,40 @@
 //
 
 import SwiftUI
-import SwiftData
 
+/// The four sections in the bottom navigation strip (SRS 1.1.3).
+enum AppTab: Hashable {
+    case schedule
+    case vendors
+    case checklists
+    case profile
+}
+
+/// The home screen: the bottom navigation strip and the screen for each
+/// section. Selecting a tab opens its part of the app (SRS 1.1.3.1).
+///
+/// On iOS 26 and later the system draws the tab bar in Liquid Glass; on
+/// iOS 18 it uses the standard iOS 18 tab bar (SRS 1.1.2).
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    // Schedule opens first, as on Android.
+    @State private var selectedTab: AppTab = .schedule
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
-                }
-                .onDelete(perform: deleteItems)
+        TabView(selection: $selectedTab) {
+            Tab("Schedule", systemImage: "calendar", value: AppTab.schedule) {
+                ScheduleScreen()
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
+
+            Tab("Vendors", systemImage: "storefront", value: AppTab.vendors) {
+                VendorsScreen()
             }
-        } detail: {
-            Text("Select an item")
-        }
-    }
 
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
+            Tab("Checklists", systemImage: "checklist", value: AppTab.checklists) {
+                ChecklistsScreen()
+            }
 
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
+            Tab("Profile", systemImage: "person", value: AppTab.profile) {
+                ProfileScreen()
             }
         }
     }
@@ -57,5 +47,4 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }

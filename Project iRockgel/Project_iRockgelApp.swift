@@ -6,27 +6,17 @@
 //
 
 import SwiftUI
-import SwiftData
 
 @main
 struct Project_iRockgelApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    // The theme chosen on the Profile tab (SRS 6.2.1). Changing it there
+    // re-themes the whole app straight away.
+    @AppStorage(StorageKeys.themeMode) private var themeMode: ThemeMode = .system
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .appTheme(themeMode)
         }
-        .modelContainer(sharedModelContainer)
     }
 }
