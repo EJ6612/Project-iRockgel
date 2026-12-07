@@ -48,8 +48,16 @@ extension Checklist {
     /// Moves items in the order `sortedItems` shows them (SRS 4.3.3.3), with
     /// the same arguments as a list's `onMove`.
     func moveItems(fromOffsets source: IndexSet, toOffset destination: Int) {
-        var reordered = sortedItems
-        reordered.move(fromOffsets: source, toOffset: destination)
+        // Array.move(fromOffsets:toOffset:) belongs to SwiftUI, so the same
+        // thing is done here by hand: take the moved items out, then put them
+        // back in front of the item that was at `destination`.
+        let current = sortedItems
+        let moving = source.map { current[$0] }
+        var reordered = current.enumerated()
+            .filter { !source.contains($0.offset) }
+            .map(\.element)
+        let insertionIndex = destination - source.count(where: { $0 < destination })
+        reordered.insert(contentsOf: moving, at: insertionIndex)
         renumber(reordered)
     }
 

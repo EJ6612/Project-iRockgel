@@ -148,14 +148,25 @@ struct ChecklistTests {
         #expect(checklist.sortedItems.map(\.title) == ["C", "A", "B"])
         #expect(checklist.sortedItems.map(\.position) == [0, 1, 2])
 
+        // Dragging to the very bottom, as a list's onMove reports it.
+        checklist.moveItems(fromOffsets: IndexSet(integer: 0), toOffset: 3)
+        #expect(checklist.sortedItems.map(\.title) == ["A", "B", "C"])
+
+        // Several items at once.
+        checklist.moveItems(fromOffsets: IndexSet([0, 2]), toOffset: 2)
+        #expect(checklist.sortedItems.map(\.title) == ["B", "A", "C"])
+
+        checklist.moveItems(fromOffsets: IndexSet(integer: 1), toOffset: 0)
+        #expect(checklist.sortedItems.map(\.title) == ["A", "B", "C"])
+
         let first = try #require(checklist.sortedItems.first)
         checklist.move(first, by: 1)
-        #expect(checklist.sortedItems.map(\.title) == ["A", "C", "B"])
+        #expect(checklist.sortedItems.map(\.title) == ["B", "A", "C"])
 
         // Moving past either end does nothing.
         let top = try #require(checklist.sortedItems.first)
         checklist.move(top, by: -1)
-        #expect(checklist.sortedItems.map(\.title) == ["A", "C", "B"])
+        #expect(checklist.sortedItems.map(\.title) == ["B", "A", "C"])
     }
 
     @Test func togglingAndDeletingItems() throws {
