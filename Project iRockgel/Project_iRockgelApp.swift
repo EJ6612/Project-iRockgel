@@ -15,7 +15,7 @@ struct Project_iRockgelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .appTheme(themeMode)
         }
     }
