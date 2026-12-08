@@ -8,16 +8,16 @@ import SwiftData
 import SwiftUI
 
 /// The sheet for adding a new vendor or editing one (SRS 3.2.1, 3.2.3,
-/// 3.2.4): name, type emoji, contact details, linked checklists and notes.
+/// 3.2.4): name, type emoji, contact details, linked checklists and events,
+/// and notes.
 ///
 /// Like the other editors, nothing is saved until Save is tapped, and
 /// cancelling with unsaved changes asks first.
-///
-/// TODO: linked events (SRS 3.2.4.6), once the Schedule tab is built.
 struct VendorEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Query private var checklists: [Checklist]
+    @Query private var events: [Event]
 
     /// The vendor being edited, or nil for a new one.
     private let vendor: Vendor?
@@ -27,8 +27,6 @@ struct VendorEditorScreen: View {
     @State private var originalDraft: VendorDraft
     @State private var draft: VendorDraft
 
-    /// What the user is typing in the "Other emoji" field.
-    @State private var otherEmojiText = ""
     @State private var isShowingDeleteDialog = false
     @FocusState private var isNameFocused: Bool
 
@@ -69,6 +67,11 @@ struct VendorEditorScreen: View {
                 contactSection
                 linkedChecklistsSection
 
+                // SRS 3.2.4.6: tick the events to link.
+                LinkEventsSection(events: events, linkedIDs: draft.linkedEventIDs) { event in
+                    draft.toggleLink(to: event)
+                }
+
                 // SRS 3.2.4.8.
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, axis: .vertical)
@@ -106,14 +109,6 @@ struct VendorEditorScreen: View {
                 if isNewVendor {
                     isNameFocused = true
                 }
-            }
-            .onChange(of: otherEmojiText) { _, newText in
-                // Keep only an emoji, then clear the field for the next one.
-                guard !newText.isEmpty else { return }
-                if let emoji = VendorTypes.lastEmoji(in: newText) {
-                    draft.emoji = emoji
-                }
-                otherEmojiText = ""
             }
         }
     }
@@ -156,12 +151,7 @@ struct VendorEditorScreen: View {
             }
             .padding(.vertical, 4)
 
-            HStack {
-                TextField("Or type any emoji", text: $otherEmojiText)
-                Text(draft.emoji)
-                    .font(.title2)
-                    .accessibilityLabel("Chosen emoji: \(draft.emoji)")
-            }
+            EmojiField(placeholder: "Or type any emoji", emoji: $draft.emoji)
         } header: {
             Text("Type")
         }
@@ -219,7 +209,7 @@ struct VendorEditorScreen: View {
             modelContext.insert(target)
         }
 
-        draft.apply(to: target, checklists: checklists)
+        draft.apply(to: target, checklists: checklists, events: events)
         try? modelContext.save()
         dismiss()
     }

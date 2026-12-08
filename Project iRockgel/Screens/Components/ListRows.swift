@@ -47,15 +47,15 @@ struct ExternalLinkRow: View {
 
 /// A row for linking or unlinking something in an editor, with a tick
 /// when it is linked. The whole row is tappable.
-struct LinkToggleRow: View {
-    let title: String
+struct LinkToggleRow<Content: View>: View {
     let isLinked: Bool
     let onToggle: () -> Void
+    @ViewBuilder let content: Content
 
     var body: some View {
         Button(action: onToggle) {
             HStack {
-                Text(title)
+                content
                     .foregroundStyle(.primary)
                 Spacer()
                 if isLinked {
@@ -68,6 +68,15 @@ struct LinkToggleRow: View {
         }
         // VoiceOver reads it as a selectable item, selected when linked.
         .accessibilityAddTraits(isLinked ? .isSelected : [])
+    }
+}
+
+extension LinkToggleRow where Content == Text {
+    /// A row showing just `title`.
+    init(title: String, isLinked: Bool, onToggle: @escaping () -> Void) {
+        self.init(isLinked: isLinked, onToggle: onToggle) {
+            Text(title)
+        }
     }
 }
 

@@ -14,9 +14,8 @@ import SwiftUI
 /// drag or use an item's menu to reorder, and rename from the menu. The
 /// title and date are changed in the editor.
 ///
-/// The linked vendors are listed at the bottom; tap one to open its page.
-///
-/// TODO: linked events (SRS 4.2.4.4), once the Schedule tab is built.
+/// The linked vendors and events are listed at the bottom; tap one to open
+/// its page.
 struct ChecklistDetailScreen: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -157,6 +156,9 @@ struct ChecklistDetailScreen: View {
                     }
                 }
             }
+
+            // SRS 4.2.4.4.
+            LinkedEventsSection(events: checklist.sortedEvents)
         }
     }
 

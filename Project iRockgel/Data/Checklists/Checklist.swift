@@ -9,9 +9,7 @@ import SwiftData
 /// A checklist, e.g. "Pack for the honeymoon" (SRS 4.2).
 ///
 /// Deleting a checklist deletes its items too, and removes it from any
-/// vendor it was linked to (SRS 1.4.1).
-///
-/// TODO: linked events (SRS 4.2.4.4), once the Schedule tab is built.
+/// event or vendor it was linked to (SRS 1.4.1).
 @Model
 final class Checklist {
     /// A stable ID, used for its reminder and, later, for backups.
@@ -39,6 +37,10 @@ final class Checklist {
     /// SRS 4.2.4.5: the vendors this checklist is linked to. The same links
     /// as each vendor's `checklists`. Unordered: use `sortedVendors`.
     var vendors: [Vendor] = []
+
+    /// SRS 4.2.4.4: the events this checklist is linked to. The same links
+    /// as each event's `checklists`. Unordered: use `sortedEvents`.
+    var events: [Event] = []
 
     init(title: String) {
         self.title = title
@@ -79,6 +81,11 @@ final class Checklist {
     /// its details can no longer be read.
     var sortedVendors: [Vendor] {
         vendors.filter { !$0.isGone }.sortedByName
+    }
+
+    /// The linked events, earliest first, leaving out any being deleted.
+    var sortedEvents: [Event] {
+        events.filter { !$0.isGone }.sortedByStart
     }
 
     var completedCount: Int {

@@ -10,17 +10,16 @@ import UIKit
 
 /// The sheet for adding a new checklist or editing one (SRS 4.2.1, 4.2.3,
 /// 4.2.4): its title, its optional date, time and reminder, and its linked
-/// vendors. Items are added on the checklist's own page.
+/// vendors and events. Items are added on the checklist's own page.
 ///
 /// Like Edit Profile, nothing is saved until Save is tapped, and cancelling
 /// with unsaved changes asks first.
-///
-/// TODO: linked events (SRS 4.2.4.4), once the Schedule tab is built.
 struct ChecklistEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
     @Query private var vendors: [Vendor]
+    @Query private var events: [Event]
 
     /// The checklist being edited, or nil for a new one.
     private let checklist: Checklist?
@@ -91,6 +90,11 @@ struct ChecklistEditorScreen: View {
                             }
                         }
                     }
+                }
+
+                // SRS 4.2.4.4: tick the events to link.
+                LinkEventsSection(events: events, linkedIDs: draft.linkedEventIDs) { event in
+                    draft.toggleLink(to: event)
                 }
 
                 // SRS 4.2.2: delete (editing only).
@@ -213,7 +217,7 @@ struct ChecklistEditorScreen: View {
             modelContext.insert(target)
         }
 
-        draft.apply(to: target, vendors: vendors)
+        draft.apply(to: target, vendors: vendors, events: events)
         try? modelContext.save()
         ChecklistReminders.update(for: target)
 
