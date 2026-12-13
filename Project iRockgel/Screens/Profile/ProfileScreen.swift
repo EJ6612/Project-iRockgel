@@ -72,7 +72,7 @@ struct ProfileScreen: View {
                         OpenSourceLibrariesScreen()
                     } label: {
                         SubtitledText(
-                            title: "Open-Source Libraries",
+                            title: "Libraries",
                             subtitle: "Libraries used to build this app"
                         )
                     }
