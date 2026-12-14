@@ -57,7 +57,14 @@ private struct ReminderWarningAlert: ViewModifier {
     func body(content: Content) -> some View {
         content.alert(
             warning?.title ?? "",
-            isPresented: Binding(isPresent: $warning),
+            isPresented: Binding(
+                get: { warning != nil },
+                set: { isShown in
+                    if !isShown {
+                        warning = nil
+                    }
+                }
+            ),
             presenting: warning
         ) { warning in
             if warning == .notificationsOff {

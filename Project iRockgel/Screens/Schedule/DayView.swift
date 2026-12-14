@@ -200,11 +200,12 @@ struct DayView: View {
 
             if let startMinute = newEventMinute {
                 let minutes = min(Self.newEventMinutes, DayLayout.minutesPerDay - startMinute)
-                NewEventBlock(startMinute: startMinute) {
+                let height = Self.points(forMinutes: minutes)
+                NewEventBlock(startMinute: startMinute, height: height) {
                     newEventMinute = nil
                     onAddEvent(startMinute)
                 }
-                .frame(width: max(columnsWidth - 2, 0), height: Self.points(forMinutes: minutes) - 2)
+                .frame(width: max(columnsWidth - 2, 0), height: height - 2)
                 .offset(x: Self.labelWidth, y: Self.points(forMinutes: startMinute))
                 .zIndex(3)
             }
@@ -381,6 +382,9 @@ private struct EventBlock: View {
 /// event. Tapping it adds an event at its time.
 private struct NewEventBlock: View {
     let startMinute: Int
+    /// The block's height. Near midnight it is cut short at the end of the
+    /// day, and then shows everything on one line, like a short event.
+    let height: CGFloat
     let onTap: () -> Void
 
     private var timing: String {
@@ -390,15 +394,28 @@ private struct NewEventBlock: View {
 
     var body: some View {
         Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Create new event")
-                    .font(.caption.weight(.semibold))
-                Text(timing)
-                    .font(.caption2)
+            Group {
+                if height < 36 {
+                    HStack(spacing: 4) {
+                        Text("Create new event")
+                            .font(.caption2.weight(.semibold))
+                            .layoutPriority(1)
+                        Text(timing)
+                            .font(.caption2)
+                    }
+                    .padding(.vertical, 1)
+                } else {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Create new event")
+                            .font(.caption.weight(.semibold))
+                        Text(timing)
+                            .font(.caption2)
+                    }
+                    .padding(.vertical, 3)
+                }
             }
             .lineLimit(1)
             .padding(.horizontal, 6)
-            .padding(.vertical, 3)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(.secondary)
             .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 6))
