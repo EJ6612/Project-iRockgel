@@ -15,6 +15,8 @@ struct EventDetailScreen: View {
 
     let event: Event
 
+    /// False for a viewer in a wedding team, who can't change the plan (SRS R11.1d).
+    @Environment(\.canEditPlan) private var canEdit
     @State private var isEditing = false
     /// Set by the editor when the event is deleted, so this page closes
     /// once the editor has.
@@ -37,7 +39,7 @@ struct EventDetailScreen: View {
         .navigationTitle(event.isGone ? "" : event.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !event.isGone {
+            if canEdit && !event.isGone {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") {
                         isEditing = true

@@ -15,6 +15,8 @@ struct ChecklistsScreen: View {
 
     @State private var path = NavigationPath()
     @State private var isAddingChecklist = false
+    /// False for a viewer in a wedding team, who can't change the plan (SRS R11.1d).
+    @Environment(\.canEditPlan) private var canEdit
     @State private var checklistToDelete: Checklist?
 
     var body: some View {
@@ -24,7 +26,7 @@ struct ChecklistsScreen: View {
                     ContentUnavailableView {
                         Label("No Checklists", systemImage: "checklist")
                     } description: {
-                        Text("Tap + to create your first one.")
+                        Text(canEdit ? "Tap + to create your first one." : "The couple hasn't made any yet.")
                     }
                 } else {
                     List(checklists.sortedByTitle) { checklist in
@@ -34,19 +36,23 @@ struct ChecklistsScreen: View {
                         // No destructive role: that would remove the row
                         // before the user confirms.
                         .swipeActions {
-                            Button("Delete", systemImage: "trash") {
-                                checklistToDelete = checklist
+                            if canEdit {
+                                Button("Delete", systemImage: "trash") {
+                                    checklistToDelete = checklist
+                                }
+                                .tint(.red)
                             }
-                            .tint(.red)
                         }
                     }
                 }
             }
             .navigationTitle("Checklists")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Add Checklist", systemImage: "plus") {
-                        isAddingChecklist = true
+                if canEdit {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Add Checklist", systemImage: "plus") {
+                            isAddingChecklist = true
+                        }
                     }
                 }
             }

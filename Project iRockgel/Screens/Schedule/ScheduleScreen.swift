@@ -43,6 +43,8 @@ struct ScheduleScreen: View {
     @State private var isPickingDate = false
     @State private var isManagingCategories = false
     @State private var isEditingProfile = false
+    /// False for a viewer in a wedding team (SRS R11.1d).
+    @Environment(\.canEditPlan) private var canEdit
 
     private var weddingDay: Date? {
         DayText.date(from: weddingDateText)
@@ -114,7 +116,9 @@ struct ScheduleScreen: View {
                 .clipped()
             }
             .overlay(alignment: .bottomTrailing) {
-                addButton
+                if canEdit {
+                    addButton
+                }
             }
             // The strip above takes the navigation bar's place here. Pages
             // opened from the schedule have their own bar, with a back

@@ -9,10 +9,11 @@ import UIKit
 
 /// Backup & Restore (SRS R10), opened from the Profile tab (SRS R2.7): back
 /// up everything to a .zip file, the recovery code, automatic backups, and
-/// restoring.
+/// restoring; and, while signed in, cloud backups (SRS R11.7).
 struct BackupScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.canEditPlan) private var canEdit
 
     @AppStorage(StorageKeys.backupEncrypt) private var encryptsBackups = true
     @AppStorage(StorageKeys.autoBackupFrequency) private var frequency: AutoBackupFrequency = .off
@@ -31,10 +32,19 @@ struct BackupScreen: View {
 
     var body: some View {
         Form {
+            // Cloud backup needs an account (SRS R11.7a): signed in, it comes first.
+            if let account = AccountManager.shared.account {
+                CloudBackupSection(account: account) { file, key in
+                    Task { await restorer.open(file: file, accountKey: key) }
+                }
+            }
             backUpSection
             encryptionSection
             automaticSection
-            restoreSection
+            // A viewer can't change the plan (SRS R11.1d).
+            if canEdit {
+                restoreSection
+            }
 
             // SRS R10.7.
             Section("Sharing") {

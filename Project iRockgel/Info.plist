@@ -6,6 +6,17 @@
 	<array>
 		<string>dev.ej6612.rockgel.refresh</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.ej6612.rockgel.invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>rockgel</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

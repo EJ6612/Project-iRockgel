@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// The Profile section (SRS R2.5–R2.7): the couple's details, the app theme,
-/// Backup & Restore, the About section and the diagnostics email.
+/// the wedding team and account (SRS R11, R12), Backup & Restore, the About
+/// section and the diagnostics email.
 struct ProfileScreen: View {
     // Read straight from saved settings, so this screen updates as soon as
     // the Edit Profile screen saves.
@@ -16,6 +17,17 @@ struct ProfileScreen: View {
     @AppStorage(StorageKeys.themeMode) private var themeMode: ThemeMode = .system
 
     @State private var isEditingProfile = false
+    @State private var isShowingTeam = false
+
+    private let teams = TeamManager.shared
+    private let accounts = AccountManager.shared
+
+    /// For a coordinator or viewer, the couple's names from the team.
+    private var teamCouple: String? {
+        guard let group = teams.group, !group.removed, group.role != .partner else { return nil }
+        let names = group.roster.filter { $0.role == .partner }.map(\.name)
+        return names.isEmpty ? nil : names.joined(separator: " & ")
+    }
 
     private var profile: UserProfile {
         UserProfile(
@@ -34,7 +46,7 @@ struct ProfileScreen: View {
                     Button {
                         isEditingProfile = true
                     } label: {
-                        WeddingInfoRow(profile: profile)
+                        WeddingInfoRow(profile: profile, teamCouple: teamCouple)
                     }
                     .accessibilityHint("Edit your names and wedding date")
                 }
@@ -50,15 +62,43 @@ struct ProfileScreen: View {
                     .pickerStyle(.segmented)
                 }
 
-                // SRS R2.7: Backup & Restore (SRS R10).
-                Section("Your Data") {
+                // SRS R2.7: the wedding team (SRS R11), the account (SRS R12)
+                // and Backup & Restore (SRS R10, R11.7).
+                Section("Sharing & Your Data") {
+                    NavigationLink {
+                        TeamScreen()
+                    } label: {
+                        Label {
+                            SubtitledText(
+                                title: "Wedding Team",
+                                subtitle: "Share your plan with your partner and team online"
+                            )
+                        } icon: {
+                            Image(systemName: "person.3")
+                        }
+                    }
+                    NavigationLink {
+                        AccountScreen()
+                    } label: {
+                        Label {
+                            SubtitledText(
+                                title: "Account",
+                                subtitle: accounts.account.map { "Signed in as \($0.username)" }
+                                    ?? "Sign in to sync as the couple or a coordinator"
+                            )
+                        } icon: {
+                            Image(systemName: "person.crop.circle")
+                        }
+                    }
                     NavigationLink {
                         BackupScreen()
                     } label: {
                         Label {
                             SubtitledText(
                                 title: "Backup & Restore",
-                                subtitle: "Save everything to a file, or restore one"
+                                subtitle: accounts.account == nil
+                                    ? "Save everything to a file, or restore one"
+                                    : "Back up to a file or the cloud, or restore one"
                             )
                         } icon: {
                             Image(systemName: "externaldrive")
@@ -111,6 +151,13 @@ struct ProfileScreen: View {
                 }
             }
             .navigationTitle("Profile")
+            .navigationDestination(isPresented: $isShowingTeam) {
+                TeamScreen()
+            }
+            // An invite link opened from outside the app.
+            .onChange(of: teams.incomingLink, initial: true) { _, link in
+                if link != nil { isShowingTeam = true }
+            }
             .sheet(isPresented: $isEditingProfile) {
                 ProfileEditScreen()
             }
@@ -121,11 +168,13 @@ struct ProfileScreen: View {
 /// The partners' names and the wedding date, or a prompt to add them.
 private struct WeddingInfoRow: View {
     let profile: UserProfile
+    /// For a coordinator or viewer, the couple's names from the team.
+    var teamCouple: String?
 
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                let names = profile.coupleNames
+                let names = teamCouple ?? profile.coupleNames
 
                 if names.isEmpty && profile.weddingDate == nil {
                     Text("Tap to add your names and wedding date.")
@@ -134,6 +183,10 @@ private struct WeddingInfoRow: View {
                     if !names.isEmpty {
                         Text(names)
                             .font(.title2.weight(.semibold))
+                    }
+                    if teamCouple != nil && !profile.partnerOneName.trimmed.isEmpty {
+                        Text("You: \(profile.partnerOneName.trimmed)")
+                            .foregroundStyle(.secondary)
                     }
 
                     if let weddingDate = profile.weddingDate {

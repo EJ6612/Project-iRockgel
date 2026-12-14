@@ -41,14 +41,17 @@ struct ProfileEditScreen: View {
         profile != savedProfile
     }
 
+    private let nameOnly = TeamManager.shared.isNameOnly
+    private let partnerNameLocked = TeamManager.shared.group.map { !$0.removed && $0.otherPartner != nil } ?? false
+
     var body: some View {
         NavigationStack {
             Form {
-                ProfileFormFields(profile: $profile)
+                ProfileFormFields(profile: $profile, nameOnly: nameOnly, partnerNameLocked: partnerNameLocked)
 
-                if !profile.isComplete {
+                if !profile.isComplete(nameOnly: nameOnly) {
                     Section {
-                        Text("Both names and the wedding date are required.")
+                        Text(nameOnly ? "Your name is required." : "Both names and the wedding date are required.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -58,7 +61,7 @@ struct ProfileEditScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .editorToolbar(
                 hasUnsavedChanges: hasUnsavedChanges,
-                canSave: profile.isComplete,
+                canSave: profile.isComplete(nameOnly: nameOnly),
                 discardMessage: "Your changes to your profile will not be saved."
             ) {
                 save()

@@ -24,7 +24,7 @@ struct RootView: View {
             partnerOneName: partnerOneName,
             partnerTwoName: partnerTwoName,
             weddingDate: DayText.date(from: weddingDateText)
-        ).isComplete
+        ).isComplete(nameOnly: TeamManager.shared.isNameOnly)
     }
 
     var body: some View {
@@ -38,13 +38,27 @@ struct RootView: View {
             }
         }
         .animation(.default, value: hasCompleteProfile)
+        // A viewer sees the plan but can't change it (SRS R11.1d).
+        .environment(\.canEditPlan, TeamManager.shared.canEdit)
+        // An invite link opened on this phone: https://<server>/join#…, or
+        // rockgel://join/… from the invite page's button (SRS R11.2c).
+        .onOpenURL { url in
+            if InviteLink.parse(url.absoluteString) != nil {
+                TeamManager.shared.incomingLink = url.absoluteString
+            }
+        }
         // An automatic backup that is due is made when the app opens or
         // comes back to the front (SRS R10.6), as iOS runs background work
         // only now and then.
         .onChange(of: scenePhase, initial: true) { _, phase in
-            guard phase == .active, hasCompleteProfile else { return }
+            guard phase == .active else { return }
             Task {
+                // The team's changes arrive when the app opens (SRS R11.4),
+                // also during setup, where a joiner waits for the plan.
+                await TeamManager.shared.onAppVisible()
+                guard hasCompleteProfile else { return }
                 await AutoBackup.runIfDue(in: modelContext)
+                await CloudBackup.runIfDue(in: modelContext)
                 BackgroundWork.scheduleNext()
             }
         }

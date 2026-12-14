@@ -14,6 +14,8 @@ struct VendorsScreen: View {
 
     @State private var path = NavigationPath()
     @State private var isAddingVendor = false
+    /// False for a viewer in a wedding team, who can't change the plan (SRS R11.1d).
+    @Environment(\.canEditPlan) private var canEdit
     @State private var vendorToDelete: Vendor?
 
     var body: some View {
@@ -23,7 +25,7 @@ struct VendorsScreen: View {
                     ContentUnavailableView {
                         Label("No Vendors", systemImage: "storefront")
                     } description: {
-                        Text("Tap + to add your first one.")
+                        Text(canEdit ? "Tap + to add your first one." : "The couple hasn't added any yet.")
                     }
                 } else {
                     List(vendors.sortedByName) { vendor in
@@ -33,10 +35,12 @@ struct VendorsScreen: View {
                         // No destructive role: that would remove the row
                         // before the user confirms.
                         .swipeActions {
-                            Button("Delete", systemImage: "trash") {
-                                vendorToDelete = vendor
+                            if canEdit {
+                                Button("Delete", systemImage: "trash") {
+                                    vendorToDelete = vendor
+                                }
+                                .tint(.red)
                             }
-                            .tint(.red)
                         }
                     }
                 }
@@ -44,9 +48,11 @@ struct VendorsScreen: View {
             .navigationTitle("Vendors")
             .toolbar {
                 // SRS R6.1: add a vendor.
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Add Vendor", systemImage: "plus") {
-                        isAddingVendor = true
+                if canEdit {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Add Vendor", systemImage: "plus") {
+                            isAddingVendor = true
+                        }
                     }
                 }
             }

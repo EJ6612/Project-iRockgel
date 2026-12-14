@@ -207,9 +207,14 @@ final class SwiftDataPlan: PlanData {
         let me = deviceID()
         if !ledger.started {
             // What was there before sharing counts as the oldest version:
-            // anything a team member changed later replaces it.
-            for (id, row) in rows {
-                ledger.entries[id] = SyncLedger.Entry(updatedAt: 0, deviceId: me, deleted: false, seq: 0, hash: row.hash)
+            // anything a team member changed later replaces it. It still
+            // counts as this phone's, so joining a team adds it there, as on
+            // Android; a new team's creator has it sent in the snapshot instead.
+            for (id, row) in rows.sorted(by: { $0.key < $1.key }) {
+                ledger.lastSeq += 1
+                ledger.entries[id] = SyncLedger.Entry(
+                    updatedAt: 0, deviceId: me, deleted: false, seq: ledger.lastSeq, hash: row.hash
+                )
             }
             ledger.started = true
             ledger.save()

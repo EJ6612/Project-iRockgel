@@ -56,7 +56,8 @@ final class BackupRestorer {
             problem = .damaged
             return
         }
-        await open(file: file)
+        // A cloud backup saved as a file opens with the signed-in account's key.
+        await open(file: file, accountKey: CloudBackup.accountBackupKey)
     }
 
     /// Reads a backup file's contents, e.g. one downloaded from the cloud.

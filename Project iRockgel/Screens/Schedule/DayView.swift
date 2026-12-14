@@ -35,6 +35,8 @@ struct DayView: View {
     /// midnight, or nil when there isn't one. A new day starts without one,
     /// as the screen makes a new `DayView` for each day.
     @State private var newEventMinute: Int?
+    /// False for a viewer in a wedding team, who can't add or move events (SRS R11.1d).
+    @Environment(\.canEditPlan) private var canEdit
 
     var body: some View {
         VStack(spacing: 0) {
@@ -167,7 +169,7 @@ struct DayView: View {
                     SpatialTapGesture().onEnded { tap in
                         if newEventMinute != nil {
                             newEventMinute = nil
-                        } else if tap.location.x >= Self.labelWidth {
+                        } else if canEdit && tap.location.x >= Self.labelWidth {
                             newEventMinute = Self.newEventStart(atPoints: tap.location.y)
                         }
                     }
@@ -188,6 +190,7 @@ struct DayView: View {
                         newEventMinute = nil
                         onOpenEvent(event)
                     },
+                    canMove: canEdit,
                     onMove: { onMoveEvent(event, $0) },
                     onMovingChanged: onMovingChanged
                 )
@@ -268,6 +271,8 @@ private struct EventBlock: View {
     let style: CategoryStyle
     let height: CGFloat
     let onOpen: () -> Void
+    /// False for a viewer, who can't change the plan (SRS R11.1d).
+    let canMove: Bool
     let onMove: (Int) -> Void
     let onMovingChanged: (Bool) -> Void
 
@@ -331,7 +336,7 @@ private struct EventBlock: View {
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
-        .gesture(dragToMove)
+        .gesture(dragToMove, including: canMove ? .all : .subviews)
         // VoiceOver reads it as one button, with move actions
         // (SRS R15.3).
         .accessibilityElement(children: .ignore)
@@ -340,11 +345,11 @@ private struct EventBlock: View {
         )
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, onOpen)
-        .accessibilityAction(named: "Move \(Self.snapMinutes) minutes earlier") {
-            onMove(-Self.snapMinutes)
-        }
-        .accessibilityAction(named: "Move \(Self.snapMinutes) minutes later") {
-            onMove(Self.snapMinutes)
+        .accessibilityActions {
+            if canMove {
+                Button("Move \(Self.snapMinutes) minutes earlier") { onMove(-Self.snapMinutes) }
+                Button("Move \(Self.snapMinutes) minutes later") { onMove(Self.snapMinutes) }
+            }
         }
     }
 

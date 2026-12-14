@@ -32,6 +32,13 @@ struct UserProfile: Equatable {
         !partnerOneName.trimmed.isEmpty && !partnerTwoName.trimmed.isEmpty && weddingDate != nil
     }
 
+    /// True once the required information is filled in. `nameOnly` for a
+    /// coordinator or viewer in a wedding team, who only gives their own
+    /// name: the couple's names and the date are the team's (SRS R11.2c).
+    func isComplete(nameOnly: Bool) -> Bool {
+        nameOnly ? !partnerOneName.trimmed.isEmpty : isComplete
+    }
+
     /// Both names joined with "&", leaving out any that are blank.
     var coupleNames: String {
         [partnerOneName.trimmed, partnerTwoName.trimmed]

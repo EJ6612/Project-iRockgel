@@ -14,16 +14,45 @@ import SwiftUI
 /// inside a `Form`.
 struct ProfileFormFields: View {
     @Binding var profile: UserProfile
+    /// Only "Your name", for a coordinator or viewer in a wedding team: the
+    /// couple's names and the date are the team's (SRS R11.2c).
+    var nameOnly = false
+    /// True while the partner's name comes from their phone in the team.
+    var partnerNameLocked = false
 
     var body: some View {
+        if nameOnly {
+            Section {
+                TextField("Your name", text: $profile.partnerOneName)
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+            } header: {
+                Text("Your Name")
+            } footer: {
+                Text("The team sees the name you joined with.")
+            }
+        } else {
+            namesAndDate
+        }
+    }
+
+    @ViewBuilder
+    private var namesAndDate: some View {
         // SRS R2.1 and R2.5a–b.
-        Section("Names") {
+        Section {
             TextField("Partner #1 name", text: $profile.partnerOneName)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
             TextField("Partner #2 name", text: $profile.partnerTwoName)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
+                .disabled(partnerNameLocked)
+        } header: {
+            Text("Names")
+        } footer: {
+            if partnerNameLocked {
+                Text("Your partner's name is the one they set on their own phone.")
+            }
         }
 
         // SRS R2.1, R2.5c and R4.11: the wedding day.

@@ -19,6 +19,8 @@ struct CategoriesScreen: View {
     @State private var isAdding = false
     @State private var categoryBeingEdited: EventCategory?
     @State private var categoryToDelete: EventCategory?
+    /// False for a viewer in a wedding team, who can't change the plan (SRS R11.1d).
+    @Environment(\.canEditPlan) private var canEdit
 
     var body: some View {
         NavigationStack {
@@ -35,8 +37,9 @@ struct CategoriesScreen: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .disabled(!canEdit)
                 .swipeActions {
-                    if !category.isOther {
+                    if canEdit && !category.isOther {
                         Button("Delete", systemImage: "trash") {
                             categoryToDelete = category
                         }
@@ -57,9 +60,11 @@ struct CategoriesScreen: View {
                     }
                 }
                 // SRS R5.2: add a category.
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Add Category", systemImage: "plus") {
-                        isAdding = true
+                if canEdit {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Add Category", systemImage: "plus") {
+                            isAdding = true
+                        }
                     }
                 }
             }

@@ -14,6 +14,8 @@ struct VendorDetailScreen: View {
 
     let vendor: Vendor
 
+    /// False for a viewer in a wedding team, who can't change the plan (SRS R11.1d).
+    @Environment(\.canEditPlan) private var canEdit
     @State private var isEditing = false
     /// Set by the editor when the vendor is deleted, so this page closes
     /// once the editor has.
@@ -36,7 +38,7 @@ struct VendorDetailScreen: View {
         .navigationTitle(vendor.isGone ? "" : vendor.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !vendor.isGone {
+            if canEdit && !vendor.isGone {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") {
                         isEditing = true

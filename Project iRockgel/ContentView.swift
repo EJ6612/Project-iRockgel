@@ -52,6 +52,10 @@ struct ContentView: View {
             case nil: break
             }
         }
+        // An invite link opened from outside the app shows on the Wedding team screen.
+        .onChange(of: TeamManager.shared.incomingLink, initial: true) { _, link in
+            if link != nil { selectedTab = .profile }
+        }
     }
 }
 
