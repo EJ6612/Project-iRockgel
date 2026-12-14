@@ -100,10 +100,16 @@ nonisolated enum ZipArchive {
         let parts = Calendar(identifier: .gregorian).dateComponents(
             [.year, .month, .day, .hour, .minute, .second], from: date
         )
-        let year = max((parts.year ?? 1980) - 1980, 0)
-        let time = UInt16(((parts.hour ?? 0) << 11) | ((parts.minute ?? 0) << 5) | ((parts.second ?? 0) / 2))
-        let day = UInt16((year << 9) | ((parts.month ?? 1) << 5) | (parts.day ?? 1))
-        return (time, day)
+        // Separate, typed steps: as one expression this is too slow to type-check.
+        let year: Int = max((parts.year ?? 1980) - 1980, 0)
+        let month: Int = parts.month ?? 1
+        let dayOfMonth: Int = parts.day ?? 1
+        let hour: Int = parts.hour ?? 0
+        let minute: Int = parts.minute ?? 0
+        let second: Int = parts.second ?? 0
+        let timeBits: Int = (hour << 11) | (minute << 5) | (second / 2)
+        let dayBits: Int = (year << 9) | (month << 5) | dayOfMonth
+        return (UInt16(truncatingIfNeeded: timeBits), UInt16(truncatingIfNeeded: dayBits))
     }
 
     // MARK: Reading
@@ -223,7 +229,8 @@ nonisolated enum CRC32 {
     private static let table: [UInt32] = (0..<256).map { index in
         var value = UInt32(index)
         for _ in 0..<8 {
-            value = (value & 1) == 1 ? (0xEDB8_8320 ^ (value >> 1)) : (value >> 1)
+            let shifted: UInt32 = value >> 1
+            value = (value & 1) == 1 ? shifted ^ 0xEDB8_8320 : shifted
         }
         return value
     }
@@ -231,7 +238,8 @@ nonisolated enum CRC32 {
     static func checksum(_ data: Data) -> UInt32 {
         var crc: UInt32 = 0xFFFF_FFFF
         for byte in data {
-            crc = table[Int((crc ^ UInt32(byte)) & 0xFF)] ^ (crc >> 8)
+            let index = Int((crc ^ UInt32(byte)) & 0xFF)
+            crc = table[index] ^ (crc >> 8)
         }
         return crc ^ 0xFFFF_FFFF
     }
@@ -254,14 +262,17 @@ private extension Array where Element == UInt8 {
     /// A little-endian number at `index`; zero past the end.
     nonisolated func readLE16(at index: Int) -> UInt16 {
         guard index >= 0, index + 2 <= count else { return 0 }
-        return UInt16(self[index]) | (UInt16(self[index + 1]) << 8)
+        let low = UInt16(self[index])
+        let high = UInt16(self[index + 1])
+        return low | (high << 8)
     }
 
     nonisolated func readLE32(at index: Int) -> UInt32 {
         guard index >= 0, index + 4 <= count else { return 0 }
-        return UInt32(self[index])
-            | (UInt32(self[index + 1]) << 8)
-            | (UInt32(self[index + 2]) << 16)
-            | (UInt32(self[index + 3]) << 24)
+        var value: UInt32 = 0
+        for offset in 0..<4 {
+            value |= UInt32(self[index + offset]) << UInt32(8 * offset)
+        }
+        return value
     }
 }

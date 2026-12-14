@@ -32,10 +32,10 @@ struct PolicyLinks: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            if let url = URL(string: info?.privacyPolicy ?? server + "/privacy") {
+            if let url = URL(string: info?.privacyPolicy ?? (server + "/privacy")) {
                 Link("Privacy Policy", destination: url)
             }
-            if let url = URL(string: info?.termsOfUse ?? server + "/terms") {
+            if let url = URL(string: info?.termsOfUse ?? (server + "/terms")) {
                 Link("Terms of Use", destination: url)
             }
         }

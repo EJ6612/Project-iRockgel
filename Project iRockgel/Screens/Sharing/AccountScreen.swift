@@ -476,8 +476,8 @@ private struct SignedInSections: View {
         }
 
         Section {
-            let portal = accounts.serverInfo?.portal.flatMap { $0.hasPrefix(account.server) ? $0 : nil }
-                ?? account.server + "/account"
+            let served: String? = accounts.serverInfo?.portal.flatMap { $0.hasPrefix(account.server) ? $0 : nil }
+            let portal: String = served ?? (account.server + "/account")
             if let url = URL(string: portal) {
                 Link("Open the Web Portal", destination: url)
             }

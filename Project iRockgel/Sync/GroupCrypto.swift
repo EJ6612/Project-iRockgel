@@ -174,7 +174,8 @@ nonisolated enum GroupCrypto {
         let bytes = Data(sealed)
         guard let first = bytes.first, first == format else { throw GroupProtocolError.unknownFormat }
         guard bytes.count >= 3 else { throw GroupProtocolError.invalid("Too short") }
-        let length = Int(bytes[1]) << 8 | Int(bytes[2])
+        let high = Int(bytes[1])
+        let length = (high << 8) | Int(bytes[2])
         guard length > 0, length <= 256, bytes.count >= 3 + length + nonceLength + tagLength else {
             throw GroupProtocolError.invalid("Bad sealed value")
         }
@@ -331,7 +332,10 @@ nonisolated struct InviteSecret {
     /// big-endian number, mod 1,000,000, with leading zeros (SRS R11.2d).
     func code(request: Data) -> String {
         let mac = Array(GroupCrypto.hmac(key: GroupCrypto.derive(bytes, "rockgel/invite/code"), data: request))
-        let number = UInt32(mac[0]) << 24 | UInt32(mac[1]) << 16 | UInt32(mac[2]) << 8 | UInt32(mac[3])
+        var number: UInt32 = 0
+        for byte in mac.prefix(4) {
+            number = (number << 8) | UInt32(byte)
+        }
         let text = String(number % 1_000_000)
         return String(repeating: "0", count: 6 - text.count) + text
     }

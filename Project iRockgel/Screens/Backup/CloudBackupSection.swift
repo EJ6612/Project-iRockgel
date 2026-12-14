@@ -120,20 +120,23 @@ struct CloudBackupSection: View {
 
     /// One line on how cloud backups are going.
     private var status: String {
-        let last = BackupValues.date(fromTimestamp: lastBackupText)?.formatted(date: .abbreviated, time: .shortened)
+        let lastDate: Date? = BackupValues.date(fromTimestamp: lastBackupText)
+        let last: String? = lastDate?.formatted(date: .abbreviated, time: .shortened)
         if !isOn {
-            return "Off. " + (last.map { "Your last cloud backup was \($0). " } ?? "")
-                + "The server keeps your account's three newest backups."
+            var text = "Off. "
+            if let last { text += "Your last cloud backup was \(last). " }
+            return text + "The server keeps your account's three newest backups."
         }
         if lastFailed {
             return "The last cloud backup failed. It tries again at the next one, or tap Back Up to the Cloud Now."
         }
-        let schedule = switch frequency {
+        let schedule: String = switch frequency {
         case .daily: "Backs up every day, when \(AppInfo.name) is opened or iOS gives it time in the background."
         case .weekly: "Backs up every week, when \(AppInfo.name) is opened or iOS gives it time in the background."
         case .off: "Backs up only when you tap Back Up to the Cloud Now."
         }
-        return (last.map { "Last cloud backup: \($0). " } ?? "No cloud backup yet. ") + schedule + " The newest three are kept."
+        let lastText: String = if let last { "Last cloud backup: \(last). " } else { "No cloud backup yet. " }
+        return lastText + schedule + " The newest three are kept."
     }
 
     private func backUpNow() async {
