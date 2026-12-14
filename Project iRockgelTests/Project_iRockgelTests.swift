@@ -290,6 +290,20 @@ struct VendorTests {
         #expect(VendorDraft(vendor: vendor).name == "Golden Hour")
     }
 
+    @Test func onlyAPhoneNumberCanReceiveTexts() {
+        // SRS R6.2d: with the number removed, there is nothing to text.
+        let vendor = Vendor(name: "Florist")
+        var draft = VendorDraft(vendor: vendor)
+        draft.phone = "555-0107"
+        draft.isTextable = true
+        draft.apply(to: vendor, checklists: [], events: [])
+        #expect(vendor.isTextable)
+
+        draft.phone = "  "
+        draft.apply(to: vendor, checklists: [], events: [])
+        #expect(!vendor.isTextable)
+    }
+
     @Test func nameIsRequired() {
         var draft = VendorDraft()
         #expect(!draft.isValid)

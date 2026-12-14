@@ -79,7 +79,7 @@ struct VendorDetailScreen: View {
             Section("Contact") {
                 DetailRow(label: "Phone", value: vendor.phone)
                 if !vendor.phone.isEmpty {
-                    DetailRow(label: "Accepts Text Messages", value: vendor.isTextable ? "Yes" : "No")
+                    DetailRow(label: "Can Receive Texts", value: vendor.isTextable ? "Yes" : "No")
                 }
                 DetailRow(label: "Email", value: vendor.email)
                 DetailRow(label: "Address", value: vendor.address)

@@ -62,7 +62,8 @@ struct VendorDraft: Equatable {
         vendor.name = name.trimmed
         vendor.emoji = emoji
         vendor.phone = phone.trimmed
-        vendor.isTextable = isTextable
+        // SRS R6.2d: only a phone number can receive texts.
+        vendor.isTextable = isTextable && !phone.trimmed.isEmpty
         vendor.email = email.trimmed
         vendor.address = address.trimmed
         vendor.notes = notes.trimmed

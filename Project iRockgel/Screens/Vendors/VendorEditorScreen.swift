@@ -164,9 +164,9 @@ struct VendorEditorScreen: View {
                 .keyboardType(.phonePad)
                 .textContentType(.telephoneNumber)
 
-            // Controls the Text button (SRS 3.1.3.1.4).
+            // SRS R6.3c. Controls the Text button (SRS R6.2d).
             if !draft.phone.trimmed.isEmpty {
-                Toggle("Accepts Text Messages", isOn: $draft.isTextable)
+                Toggle("Can Receive Texts", isOn: $draft.isTextable)
             }
 
             TextField("Email", text: $draft.email)

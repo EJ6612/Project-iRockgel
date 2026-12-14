@@ -21,11 +21,14 @@ struct VendorEmojiBadge: View {
     }
 }
 
-/// Round buttons to contact or find a vendor (SRS 3.1.3.1.3 to 3.1.3.1.5).
+/// Round buttons to contact or find a vendor (SRS R6.2c to R6.2e, R6.4):
+/// Call opens the Phone app with the number, Text opens Messages to it, and
+/// Navigate opens Maps at the address. None of them sends or calls by
+/// itself: iOS asks before placing a call.
 ///
 /// Each button only shows when the vendor has what it needs: Call needs a
-/// phone number, Text a number and "Accepts text messages", Email an
-/// address (only when `showsEmail` is on), and Directions an address.
+/// phone number, Text a number that can receive texts, Email an address
+/// (only when `showsEmail` is on), and Navigate an address.
 struct VendorQuickActions: View {
     @Environment(\.openURL) private var openURL
 
@@ -64,7 +67,7 @@ struct VendorQuickActions: View {
             }
 
             actionButton(
-                "Directions to \(vendor.name)",
+                "Navigate to \(vendor.name)",
                 systemImage: "map.fill",
                 url: ContactLinks.mapsURL(address: vendor.address),
                 failureMessage: "No maps app found."
