@@ -55,9 +55,14 @@ struct UserProfile: Equatable {
     func save(to defaults: UserDefaults = .standard) {
         defaults.set(partnerOneName.trimmed, forKey: StorageKeys.partnerOneName)
         defaults.set(partnerTwoName.trimmed, forKey: StorageKeys.partnerTwoName)
-        defaults.set(
-            weddingDate.map(DayText.text(from:)) ?? "",
-            forKey: StorageKeys.weddingDate
-        )
+        let dateText = weddingDate.map(DayText.text(from:)) ?? ""
+        if dateText != (defaults.string(forKey: StorageKeys.weddingDate) ?? "") {
+            // Later than the last change, even if the clock went back, so a
+            // wedding team keeps this edit as the newest (SRS R11.4e).
+            let previous = (defaults.object(forKey: StorageKeys.weddingDateUpdatedAt) as? NSNumber)?.int64Value ?? 0
+            let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+            defaults.set(max(now, previous + 1), forKey: StorageKeys.weddingDateUpdatedAt)
+        }
+        defaults.set(dateText, forKey: StorageKeys.weddingDate)
     }
 }
