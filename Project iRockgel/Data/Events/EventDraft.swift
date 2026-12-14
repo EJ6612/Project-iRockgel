@@ -33,12 +33,19 @@ struct EventDraft: Equatable {
     var linkedVendorIDs: Set<UUID> = []
     var linkedChecklistIDs: Set<UUID> = []
 
-    /// A new event on `day`, from 9:00 to 10:00 AM.
-    init(day: Date, calendar: Calendar = .current) {
+    /// A new hour-long event on `day`, starting `startMinute` minutes after
+    /// midnight (9:00 AM if nil).
+    init(day: Date, startMinute: Int? = nil, calendar: Calendar = .current) {
         let dayStart = calendar.startOfDay(for: day)
-        let nineAM = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: dayStart) ?? dayStart
-        start = nineAM
-        end = calendar.date(byAdding: .hour, value: 1, to: nineAM) ?? nineAM
+        let minute = min(max(startMinute ?? 9 * 60, 0), DayLayout.minutesPerDay - 1)
+        let startTime = calendar.date(
+            bySettingHour: minute / 60,
+            minute: minute % 60,
+            second: 0,
+            of: dayStart
+        ) ?? dayStart
+        start = startTime
+        end = calendar.date(byAdding: .hour, value: 1, to: startTime) ?? startTime
     }
 
     init(event: Event) {

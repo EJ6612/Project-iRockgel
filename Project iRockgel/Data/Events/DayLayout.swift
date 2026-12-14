@@ -32,6 +32,16 @@ enum DayLayout {
         Int((minutes / Double(dragStepMinutes)).rounded()) * dragStepMinutes
     }
 
+    /// The start of an event added by tapping the day view at `minute`:
+    /// the quarter hour at or before it, kept within the day.
+    static func newEventStart(atMinute minute: Int) -> Int {
+        let snapped = minute / newEventSnapMinutes * newEventSnapMinutes
+        return min(max(snapped, 0), minutesPerDay - newEventSnapMinutes)
+    }
+
+    /// Events added by tapping the day view start on a multiple of this.
+    static let newEventSnapMinutes = 15
+
     /// Where something falls on one day.
     enum DayPart: Equatable {
         /// It covers the whole day: shown as a thin bar above the time grid

@@ -255,6 +255,17 @@ struct DayLayoutTests {
         #expect(DayLayout.steppedMinutes(13) == 15)
     }
 
+    @Test func tappingTheDayViewStartsANewEventOnTheQuarterHour() throws {
+        #expect(DayLayout.newEventStart(atMinute: 9 * 60 + 14) == 9 * 60)
+        #expect(DayLayout.newEventStart(atMinute: 9 * 60 + 15) == 9 * 60 + 15)
+        #expect(DayLayout.newEventStart(atMinute: -3) == 0)
+        #expect(DayLayout.newEventStart(atMinute: DayLayout.minutesPerDay + 5) == DayLayout.minutesPerDay - 15)
+
+        let draft = EventDraft(day: day, startMinute: 14 * 60 + 30)
+        #expect(LocalDateTimeText.text(from: draft.start) == "2027-04-17T14:30")
+        #expect(LocalDateTimeText.text(from: draft.end) == "2027-04-17T15:30")
+    }
+
     /// The demo wedding's events and timed checklists (SRS Table 4.1 and
     /// 4.4), for checking the day view against SRS Table 4.5.
     private func demoWedding() throws -> (events: [Event], checklists: [Checklist]) {

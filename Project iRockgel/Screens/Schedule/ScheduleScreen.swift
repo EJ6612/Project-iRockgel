@@ -37,6 +37,9 @@ struct ScheduleScreen: View {
     @State private var isMovingEvent = false
 
     @State private var isAddingEvent = false
+    /// Where a new event starts, in minutes after midnight, when it was
+    /// added by tapping the day view. Nil for the + button (9:00 AM).
+    @State private var newEventStartMinute: Int?
     @State private var isPickingDate = false
     @State private var isManagingCategories = false
     @State private var isEditingProfile = false
@@ -83,6 +86,10 @@ struct ScheduleScreen: View {
                     onOpenEvent: { path.append($0) },
                     onOpenChecklist: { path.append($0) },
                     onMoveEvent: { move($0, byMinutes: $1) },
+                    onAddEvent: { minute in
+                        newEventStartMinute = minute
+                        isAddingEvent = true
+                    },
                     onMovingChanged: { isMoving in
                         if isMoving {
                             isMovingEvent = true
@@ -116,7 +123,7 @@ struct ScheduleScreen: View {
             .toolbar(.hidden, for: .navigationBar)
             .planningDestinations()
             .sheet(isPresented: $isAddingEvent) {
-                EventEditorScreen(event: nil, day: day)
+                EventEditorScreen(event: nil, day: day, startMinute: newEventStartMinute)
             }
             .sheet(isPresented: $isPickingDate) {
                 DatePickerSheet(day: day) { picked in
@@ -234,6 +241,7 @@ struct ScheduleScreen: View {
     /// SRS R4.5: add an event on the day shown.
     private var addButton: some View {
         Button {
+            newEventStartMinute = nil
             isAddingEvent = true
         } label: {
             Image(systemName: "plus")

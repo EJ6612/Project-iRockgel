@@ -42,14 +42,16 @@ struct EventEditorScreen: View {
     /// - Parameters:
     ///   - event: the event to edit, or nil to add a new one.
     ///   - day: the day a new event goes on.
+    ///   - startMinute: when a new event starts, in minutes after midnight,
+    ///     or nil for 9:00 AM.
     ///   - onDeleted: called after the event is deleted.
-    init(event: Event?, day: Date = .now, onDeleted: @escaping () -> Void = {}) {
+    init(event: Event?, day: Date = .now, startMinute: Int? = nil, onDeleted: @escaping () -> Void = {}) {
         self.event = event
         self.onDeleted = onDeleted
 
         // A deleted event can't be read. This sheet can be rebuilt just
         // after it deletes the event, so that case gets a new draft.
-        let draft = event.flatMap { $0.isGone ? nil : EventDraft(event: $0) } ?? EventDraft(day: day)
+        let draft = event.flatMap { $0.isGone ? nil : EventDraft(event: $0) } ?? EventDraft(day: day, startMinute: startMinute)
         _originalDraft = State(initialValue: draft)
         _draft = State(initialValue: draft)
     }

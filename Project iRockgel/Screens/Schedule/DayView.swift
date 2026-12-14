@@ -17,12 +17,24 @@ struct DayView: View {
     let onOpenEvent: (Event) -> Void
     let onOpenChecklist: (Checklist) -> Void
     let onMoveEvent: (Event, Int) -> Void
+    /// Adds an event starting this many minutes after midnight, from the
+    /// "Create new event" block shown where an empty spot was tapped.
+    var onAddEvent: (Int) -> Void = { _ in }
     /// Called with true when an event is picked up to move, and false when
     /// it is let go, so the screen can ignore day swipes meanwhile.
     var onMovingChanged: (Bool) -> Void = { _ in }
 
     static let hourHeight: CGFloat = 80
     static let labelWidth: CGFloat = 64
+
+    /// A tapped empty spot offers a new event this many minutes long, as
+    /// on Android.
+    static let newEventMinutes = 60
+
+    /// Where the "Create new event" block starts, in minutes after
+    /// midnight, or nil when there isn't one. A new day starts without one,
+    /// as the screen makes a new `DayView` for each day.
+    @State private var newEventMinute: Int?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -145,6 +157,21 @@ struct DayView: View {
     private var blocks: some View {
         GeometryReader { proxy in
             let columnsWidth = proxy.size.width - Self.labelWidth - 8
+
+            // Taps on empty space, under the blocks, which take their own
+            // taps first. One shows a "Create new event" block there; the
+            // next one anywhere else removes it.
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                    SpatialTapGesture().onEnded { tap in
+                        if newEventMinute != nil {
+                            newEventMinute = nil
+                        } else if tap.location.x >= Self.labelWidth {
+                            newEventMinute = Self.newEventStart(atPoints: tap.location.y)
+                        }
+                    }
+                )
             // SRS R4.6 and R4.10: each event's top and bottom match its
             // times; overlapping ones share the width.
             ForEach(schedule.placements) { placement in
@@ -157,7 +184,10 @@ struct DayView: View {
                     event: event,
                     style: event.categoryStyle(other: otherCategory),
                     height: height,
-                    onOpen: { onOpenEvent(event) },
+                    onOpen: {
+                        newEventMinute = nil
+                        onOpenEvent(event)
+                    },
                     onMove: { onMoveEvent(event, $0) },
                     onMovingChanged: onMovingChanged
                 )
@@ -168,12 +198,26 @@ struct DayView: View {
                 )
             }
 
+            if let startMinute = newEventMinute {
+                let minutes = min(Self.newEventMinutes, DayLayout.minutesPerDay - startMinute)
+                NewEventBlock(startMinute: startMinute) {
+                    newEventMinute = nil
+                    onAddEvent(startMinute)
+                }
+                .frame(width: max(columnsWidth - 2, 0), height: Self.points(forMinutes: minutes) - 2)
+                .offset(x: Self.labelWidth, y: Self.points(forMinutes: startMinute))
+                .zIndex(3)
+            }
+
             // SRS R4.12: checklists due at a time, on top of the events.
             ForEach(markerRows) { row in
                 ChecklistMarkerRow(
                     markers: row.markers,
                     maxLabelWidth: max(columnsWidth * 0.6, 80),
-                    onOpen: onOpenChecklist
+                    onOpen: { checklist in
+                        newEventMinute = nil
+                        onOpenChecklist(checklist)
+                    }
                 )
                 .frame(width: max(columnsWidth, 0), height: ChecklistMarkerRow.height)
                 .offset(
@@ -206,6 +250,12 @@ struct DayView: View {
 
     static func points(forMinutes minutes: Int) -> CGFloat {
         CGFloat(minutes) / 60 * hourHeight
+    }
+
+    /// The start of a new event for a tap this far down the grid: the
+    /// quarter hour at or before it, kept within the day.
+    static func newEventStart(atPoints y: CGFloat) -> Int {
+        DayLayout.newEventStart(atMinute: Int(y / hourHeight * 60))
     }
 }
 
@@ -323,6 +373,42 @@ private struct EventBlock: View {
     /// A drag distance in minutes, to the nearest step.
     private static func snappedMinutes(for points: CGFloat) -> Int {
         DayLayout.steppedMinutes(Double(points / DayView.hourHeight * 60))
+    }
+}
+
+/// The temporary "Create new event" block where an empty spot was tapped:
+/// a plain outlined block, so it reads as a placeholder rather than an
+/// event. Tapping it adds an event at its time.
+private struct NewEventBlock: View {
+    let startMinute: Int
+    let onTap: () -> Void
+
+    private var timing: String {
+        let end = (startMinute + DayView.newEventMinutes) % DayLayout.minutesPerDay
+        return "\(ScheduleFormatting.timeText(minute: startMinute)) – \(ScheduleFormatting.timeText(minute: end))"
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Create new event")
+                    .font(.caption.weight(.semibold))
+                Text(timing)
+                    .font(.caption2)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .foregroundStyle(.secondary)
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(.separator, lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Create new event at \(ScheduleFormatting.timeText(minute: startMinute))")
     }
 }
 
