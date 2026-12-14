@@ -27,4 +27,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
+
+    /// Opens the event or checklist whose reminder was tapped (SRS R9.4),
+    /// also when the tap launched the app.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let userInfo = response.notification.request.content.userInfo
+        let eventID = userInfo[ReminderRouter.eventIDKey] as? String
+        let checklistID = userInfo[ReminderRouter.checklistIDKey] as? String
+        await MainActor.run {
+            ReminderRouter.shared.open(eventID: eventID, checklistID: checklistID)
+        }
+    }
 }

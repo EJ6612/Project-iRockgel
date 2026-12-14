@@ -53,6 +53,9 @@ struct ChecklistsScreen: View {
             .planningDestinations()
             // SRS 4.2.1: a new checklist opens its page once saved, ready
             // for items.
+            .onChange(of: ReminderRouter.shared.pending, initial: true) {
+                openTappedReminder()
+            }
             .sheet(isPresented: $isAddingChecklist) {
                 ChecklistEditorScreen(checklist: nil, onSaved: { path.append($0) })
             }
@@ -69,6 +72,19 @@ struct ChecklistsScreen: View {
                 Text("“\(checklist.title)” and its items will be deleted. This can't be undone.")
             }
         }
+    }
+}
+
+extension ChecklistsScreen {
+    /// SRS R9.4: opens the checklist whose reminder was tapped.
+    fileprivate func openTappedReminder() {
+        guard case let .checklist(id) = ReminderRouter.shared.pending else { return }
+        ReminderRouter.shared.pending = nil
+        guard let checklist = checklists.first(where: { !$0.isGone && $0.id == id }) else { return }
+
+        isAddingChecklist = false
+        path = NavigationPath()
+        path.append(checklist)
     }
 }
 

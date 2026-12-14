@@ -592,16 +592,36 @@ struct ScheduleFormattingTests {
         #expect(!sameDay.contains("(+"))
     }
 
-    @Test func reminderBody() throws {
+    @Test func reminderText() throws {
+        // SRS R9.2 and test T-R9 step 1.
         let start = try at("2027-04-17T14:00")
-        func body(_ firesAt: String, location: String = "") throws -> String {
-            EventFormatting.reminderBody(start: start, firesAt: try at(firesAt), location: location)
-        }
-        #expect(try body("2027-04-17T14:00") == "Starting now")
-        #expect(try body("2027-04-17T14:30").hasPrefix("Started at"))
-        #expect(try body("2027-04-17T13:00").hasPrefix("Starts at"))
-        #expect(try body("2027-04-16T13:00").contains("Apr 17"))
-        #expect(try body("2027-04-17T14:00", location: " Chapel ") == "Starting now · Chapel")
+        let time = start.formatted(date: .omitted, time: .shortened)
+        #expect(EventFormatting.reminderTitle(emoji: "💍", title: "Test event") == "💍 Test event")
+        #expect(EventFormatting.reminderBody(start: start, location: "") == "Starts at \(time)")
+        #expect(
+            EventFormatting.reminderBody(start: start, location: " Lakeside Chapel ")
+                == "Starts at \(time) at Lakeside Chapel"
+        )
+    }
+
+    @Test func checklistReminderText() {
+        // SRS R9.3 and test T-R9 step 3.
+        #expect(ChecklistReminders.bodyText(itemsLeft: 2) == "2 items left")
+        #expect(ChecklistReminders.bodyText(itemsLeft: 1) == "1 item left")
+        #expect(ChecklistReminders.bodyText(itemsLeft: 0) == "0 items left")
+    }
+
+    @Test func tappedReminderNamesItsItem() {
+        // SRS R9.4.
+        let router = ReminderRouter()
+        let id = UUID()
+        router.open(eventID: id.uuidString, checklistID: nil)
+        #expect(router.pending == .event(id))
+        router.open(eventID: nil, checklistID: id.uuidString)
+        #expect(router.pending == .checklist(id))
+        router.pending = nil
+        router.open(eventID: "not an id", checklistID: nil)
+        #expect(router.pending == nil)
     }
 
     @Test func lightColoursGetDarkText() {

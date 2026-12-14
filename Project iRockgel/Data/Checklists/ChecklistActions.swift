@@ -81,8 +81,11 @@ extension Checklist {
         saveChanges()
     }
 
+    /// Saves, and schedules the reminder again so its "[n] items left"
+    /// stays right (SRS R9.3).
     private func saveChanges() {
         try? modelContext?.save()
+        ChecklistReminders.update(for: self)
     }
 }
 

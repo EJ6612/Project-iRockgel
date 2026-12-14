@@ -32,6 +32,10 @@ struct ChecklistEditorScreen: View {
 
     @State private var isShowingDeleteDialog = false
     @State private var notificationsAreOff = false
+    /// Why the saved reminder won't show, if it won't (SRS R9.7).
+    @State private var reminderWarning: ReminderWarning?
+    /// A new checklist once saved, so saving again can't add a second one.
+    @State private var savedChecklist: Checklist?
     @FocusState private var isTitleFocused: Bool
 
     /// - Parameters:
@@ -115,6 +119,13 @@ struct ChecklistEditorScreen: View {
                 discardMessage: "Your changes to this checklist will not be saved.",
                 onSave: save
             )
+            .reminderWarningAlert($reminderWarning) {
+                if let saved = checklist ?? savedChecklist {
+                    finishSaving(saved)
+                } else {
+                    dismiss()
+                }
+            }
             .confirmationDialog(
                 "Delete this checklist?",
                 isPresented: $isShowingDeleteDialog,
@@ -211,17 +222,30 @@ struct ChecklistEditorScreen: View {
 
     private func save() {
         let target: Checklist
-        if let checklist {
-            target = checklist
+        if let existing = checklist ?? savedChecklist {
+            target = existing
         } else {
             target = Checklist(title: "")
             modelContext.insert(target)
+            savedChecklist = target
         }
 
         draft.apply(to: target, vendors: vendors, events: events)
         try? modelContext.save()
         ChecklistReminders.update(for: target)
 
+        // SRS R9.7: says so if the reminder won't show, then closes.
+        let reminderDate = target.remind ? target.dueDate : nil
+        Task {
+            if let warning = await ReminderWarning.check(reminderAt: reminderDate) {
+                reminderWarning = warning
+            } else {
+                finishSaving(target)
+            }
+        }
+    }
+
+    private func finishSaving(_ target: Checklist) {
         onSaved(target)
         dismiss()
     }

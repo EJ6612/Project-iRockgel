@@ -142,6 +142,9 @@ struct ScheduleScreen: View {
                     refreshToday()
                 }
             }
+            .onChange(of: ReminderRouter.shared.pending, initial: true) {
+                openTappedReminder()
+            }
         }
     }
 
@@ -279,6 +282,21 @@ struct ScheduleScreen: View {
             day = newToday
         }
         today = newToday
+    }
+
+    /// SRS R9.4: opens the event whose reminder was tapped, on its day.
+    private func openTappedReminder() {
+        guard case let .event(id) = ReminderRouter.shared.pending else { return }
+        ReminderRouter.shared.pending = nil
+        guard let event = events.first(where: { !$0.isGone && $0.id == id }) else { return }
+
+        isAddingEvent = false
+        isPickingDate = false
+        isManagingCategories = false
+        isEditingProfile = false
+        go(to: event.start)
+        path = NavigationPath()
+        path.append(event)
     }
 
     /// SRS R4.7: moves an event, keeping its length, and updates its

@@ -237,6 +237,8 @@ struct CategoryEditorScreen: View {
         }
         draft.apply(to: target)
         try? modelContext.save()
+        // Its events' reminders show its emoji (SRS R9.2, R9.6).
+        EventReminders.updateAll(inCategory: target.id, in: modelContext)
         dismiss()
     }
 

@@ -43,6 +43,15 @@ struct ContentView: View {
                 ProfileScreen()
             }
         }
+        // SRS R9.4: a tapped reminder opens its tab; the tab's screen then
+        // opens the item.
+        .onChange(of: ReminderRouter.shared.pending, initial: true) { _, target in
+            switch target {
+            case .event: selectedTab = .schedule
+            case .checklist: selectedTab = .checklists
+            case nil: break
+            }
+        }
     }
 }
 

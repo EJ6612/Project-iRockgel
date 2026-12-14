@@ -71,32 +71,18 @@ enum EventFormatting {
         return reminderText(minutesBefore: event.reminderMinutesBefore)
     }
 
-    /// The reminder notification's text: "Starts at 3:00 PM · Chapel".
-    ///
-    /// - Parameter firesAt: when the reminder goes off.
-    static func reminderBody(
-        start: Date,
-        firesAt: Date,
-        location: String,
-        calendar: Calendar = .current
-    ) -> String {
-        let startTime = start.formatted(date: .omitted, time: .shortened)
-        let firesMinute = calendar.dateInterval(of: .minute, for: firesAt)?.start ?? firesAt
-        let startMinute = calendar.dateInterval(of: .minute, for: start)?.start ?? start
+    /// The reminder notification's title (SRS R9.2): "[category emoji]
+    /// [event title]", e.g. "💍 Ceremony".
+    static func reminderTitle(emoji: String, title: String) -> String {
+        "\(emoji) \(title)"
+    }
 
-        let text: String
-        if firesMinute == startMinute {
-            text = "Starting now"
-        } else if firesMinute > startMinute {
-            text = "Started at \(startTime)"
-        } else if calendar.isDate(firesAt, inSameDayAs: start) {
-            text = "Starts at \(startTime)"
-        } else {
-            let day = start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-            text = "\(day) at \(startTime)"
-        }
-
+    /// The reminder notification's text (SRS R9.2): "Starts at [start
+    /// time]", followed by " at [location]" if one is set, e.g. "Starts at
+    /// 3:00 PM at Lakeside Chapel".
+    static func reminderBody(start: Date, location: String) -> String {
+        let text = "Starts at \(start.formatted(date: .omitted, time: .shortened))"
         let place = location.trimmed
-        return place.isEmpty ? text : "\(text) · \(place)"
+        return place.isEmpty ? text : "\(text) at \(place)"
     }
 }

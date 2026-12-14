@@ -31,6 +31,10 @@ struct EventEditorScreen: View {
 
     @State private var isShowingDeleteDialog = false
     @State private var isShowingTimeProblem = false
+    /// Why the saved reminder won't show, if it won't (SRS R9.7).
+    @State private var reminderWarning: ReminderWarning?
+    /// A new event once saved, so saving again can't add a second one.
+    @State private var savedEvent: Event?
     @State private var isManagingCategories = false
     @State private var notificationsAreOff = false
     @FocusState private var isTitleFocused: Bool
@@ -139,6 +143,9 @@ struct EventEditorScreen: View {
                 discardMessage: "Your changes to this event will not be saved.",
                 onSave: save
             )
+            .reminderWarningAlert($reminderWarning) {
+                dismiss()
+            }
             .alert("Can't Save Event", isPresented: $isShowingTimeProblem) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -297,16 +304,26 @@ struct EventEditorScreen: View {
         }
 
         let target: Event
-        if let event {
-            target = event
+        if let existing = event ?? savedEvent {
+            target = existing
         } else {
             target = Event(title: "", start: draft.start, end: draft.end)
             modelContext.insert(target)
+            savedEvent = target
         }
 
         draft.apply(to: target, categories: categories, vendors: vendors, checklists: checklists)
         EventStore.saveChanges(to: target, in: modelContext)
-        dismiss()
+
+        // SRS R9.7: says so if the reminder won't show, then closes.
+        let reminderDate = target.reminderDate
+        Task {
+            if let warning = await ReminderWarning.check(reminderAt: reminderDate) {
+                reminderWarning = warning
+            } else {
+                dismiss()
+            }
+        }
     }
 
     private func delete() {

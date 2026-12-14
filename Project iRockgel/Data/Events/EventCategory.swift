@@ -179,6 +179,8 @@ enum CategoryStore {
         guard !category.isOther else { return }
         context.delete(category)
         try? context.save()
+        // Its events now show Other's emoji in their reminders (SRS R9.6).
+        EventReminders.updateAll(inCategory: EventCategory.otherID, in: context)
     }
 
     /// What deleting the category does to its events.
