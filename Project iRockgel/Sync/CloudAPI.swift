@@ -703,11 +703,14 @@ nonisolated enum CloudSession {
     static let noRedirects = NoRedirects()
 
     final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+        // The completion-handler form, not the `async` one: the Swift 6.4
+        // compiler crashes generating the Objective-C thunk for the async form.
         func urlSession(
             _ session: URLSession, task: URLSessionTask,
-            willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
-        ) async -> URLRequest? {
-            nil
+            willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+            completionHandler: @escaping @Sendable (URLRequest?) -> Void
+        ) {
+            completionHandler(nil)
         }
     }
 }

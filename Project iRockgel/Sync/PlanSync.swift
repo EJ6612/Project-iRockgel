@@ -135,7 +135,7 @@ nonisolated struct PlanRow: Sendable {
     }
 }
 
-private extension Array where Element == PlanRow {
+nonisolated private extension Array where Element == PlanRow {
     mutating func appendIfAny(_ row: PlanRow?) {
         if let row { append(row) }
     }

@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Saving a plain day, with no time or time zone, keeps it on the same day
 /// if the phone changes time zone.
-enum DayText {
+nonisolated enum DayText {
     /// Always the Gregorian calendar, whatever calendar the phone uses, so
     /// the saved text means the same day everywhere.
     private static var calendar: Calendar {

@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 /// The pages after Welcome, in the order the user sees them.
 private enum OnboardingStep: Hashable {
