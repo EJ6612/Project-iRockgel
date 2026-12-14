@@ -6,6 +6,7 @@
 import SwiftData
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Backup & Restore (SRS R10), opened from the Profile tab (SRS R2.7): back
 /// up everything to a .zip file, the recovery code, automatic backups, and
