@@ -194,7 +194,8 @@ struct ChecklistEditorScreen: View {
                     .font(.footnote)
                 }
             } else if !draft.hasTime {
-                Text("With no time set, the reminder goes off at the start of the day.")
+                // SRS R7.2d: with no time, it goes off at 00:00.
+                Text("Reminder: \(ChecklistFormatting.reminderText(at: reminderDate)), the start of the day.")
             }
         }
     }

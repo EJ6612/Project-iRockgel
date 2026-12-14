@@ -32,6 +32,9 @@ struct ChecklistDetailScreen: View {
     @State private var itemBeingRenamed: ChecklistItem?
     @State private var renameText = ""
 
+    /// On while the items show drag handles to reorder them (SRS R7.4e).
+    @State private var editMode: EditMode = .inactive
+
     var body: some View {
         // The sheet and alert sit outside the if/else, so the editor stays
         // open while it deletes the checklist and this page swaps content.
@@ -94,8 +97,13 @@ struct ChecklistDetailScreen: View {
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            Image(systemName: checklist.remind ? "bell" : "calendar")
+                            Image(systemName: "calendar")
                         }
+                    }
+
+                    // SRS R7.2d: with no time, it shows as 00:00.
+                    if let reminderText = ChecklistFormatting.reminderText(for: checklist) {
+                        Label("Reminder: \(reminderText)", systemImage: "bell")
                     }
 
                     if !items.isEmpty {
@@ -104,7 +112,7 @@ struct ChecklistDetailScreen: View {
                 }
             }
 
-            Section("Items") {
+            Section {
                 ForEach(items) { item in
                     ChecklistItemRow(item: item) {
                         checklist.toggle(item)
@@ -136,6 +144,22 @@ struct ChecklistDetailScreen: View {
                         newItemTitle = ""
                         isNewItemFieldFocused = true
                     }
+            } header: {
+                HStack {
+                    Text("Items")
+                    Spacer()
+                    // SRS R7.4e: shows drag handles to reorder by dragging.
+                    // Long-pressing an item also lets it be dragged.
+                    if items.count > 1 || editMode.isEditing {
+                        Button(editMode.isEditing ? "Done" : "Reorder") {
+                            withAnimation {
+                                editMode = editMode.isEditing ? .inactive : .active
+                            }
+                        }
+                        .font(.subheadline)
+                        .textCase(nil)
+                    }
+                }
             }
 
             // SRS 4.2.4.5. Tap one to open its page; links are changed in
@@ -160,6 +184,7 @@ struct ChecklistDetailScreen: View {
             // SRS 4.2.4.4.
             LinkedEventsSection(events: checklist.sortedEvents)
         }
+        .environment(\.editMode, $editMode)
     }
 
     /// An item's long-press menu: rename (SRS 4.3.3), move (SRS 4.3.3.3) and
