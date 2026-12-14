@@ -33,7 +33,7 @@ enum ChecklistFormatting {
         return "\(dayText) at \(date.formatted(date: .omitted, time: .shortened))"
     }
 
-    /// The countdown to the due day (SRS 4.2.5): "Due today", "Due tomorrow",
+    /// The countdown to the due day (SRS R7.3): "Due today", "Due tomorrow",
     /// "12 days left", "Due yesterday" or "3 days ago".
     static func countdownText(dueDay: Date, today: Date = .now) -> String {
         let calendar = Calendar.current

@@ -6,7 +6,7 @@
 import SwiftUI
 import UIKit
 
-/// The app theme the user chose on the Profile tab (SRS 6.2.1).
+/// The app theme the user chose on the Profile tab (SRS R2.5d).
 ///
 /// The raw values are what is saved, and match the Android app's.
 enum ThemeMode: String, CaseIterable, Identifiable {

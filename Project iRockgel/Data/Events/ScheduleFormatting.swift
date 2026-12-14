@@ -7,7 +7,7 @@ import Foundation
 
 /// The Schedule tab's title and date header text.
 enum ScheduleFormatting {
-    /// The countdown shown as the tab's title (SRS 2.1): "120 days to go",
+    /// The countdown shown as the tab's title (SRS R4): "120 days to go",
     /// "1 day to go", "Today's the day!", "3 days since the wedding", or
     /// "Schedule" when no wedding date is set.
     static func countdownTitle(weddingDay: Date?, today: Date = .now, calendar: Calendar = .current) -> String {
@@ -63,7 +63,7 @@ enum ScheduleFormatting {
 }
 
 /// What to do with the old wedding day's events when the wedding date
-/// changes (SRS 2.3.2.7).
+/// changes (SRS R4.11).
 enum WeddingDayChange {
     /// The events starting on `day`.
     static func events(startingOn day: Date, in events: [Event], calendar: Calendar = .current) -> [Event] {

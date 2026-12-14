@@ -6,10 +6,10 @@
 import Foundation
 import SwiftData
 
-/// Changes to a checklist's items (SRS 4.3). Each one is saved straight
+/// Changes to a checklist's items (SRS R7.4). Each one is saved straight
 /// away, like ticking a box on paper.
 extension Checklist {
-    /// Adds an item at the bottom (SRS 4.3.1). Blank text is ignored.
+    /// Adds an item at the bottom (SRS R7.4a). Blank text is ignored.
     func addItem(titled title: String) {
         let cleanedTitle = title.trimmed
         guard !cleanedTitle.isEmpty else { return }
@@ -19,7 +19,7 @@ extension Checklist {
         saveChanges()
     }
 
-    /// Marks an item complete, or incomplete if it already is (SRS 4.3.3.1-2).
+    /// Marks an item complete, or incomplete if it already is (SRS R7.4d).
     func toggle(_ item: ChecklistItem) {
         item.isComplete.toggle()
         saveChanges()
@@ -34,7 +34,7 @@ extension Checklist {
         saveChanges()
     }
 
-    /// Removes items (SRS 4.3.2).
+    /// Removes items (SRS R7.4c).
     func delete(_ itemsToDelete: [ChecklistItem]) {
         let ids = Set(itemsToDelete.map(\.persistentModelID))
         // Taken out of the list first, so screens stop showing them at once.
@@ -45,7 +45,7 @@ extension Checklist {
         saveChanges()
     }
 
-    /// Moves items in the order `sortedItems` shows them (SRS 4.3.3.3), with
+    /// Moves items in the order `sortedItems` shows them (SRS R7.4e), with
     /// the same arguments as a list's `onMove`.
     func moveItems(fromOffsets source: IndexSet, toOffset destination: Int) {
         // Array.move(fromOffsets:toOffset:) belongs to SwiftUI, so the same
@@ -91,7 +91,7 @@ extension Checklist {
 
 /// Deleting whole checklists.
 enum ChecklistStore {
-    /// Deletes a checklist, its items and its reminder (SRS 4.2.2).
+    /// Deletes a checklist, its items and its reminder (SRS R7.2).
     static func delete(_ checklist: Checklist, in modelContext: ModelContext) {
         ChecklistReminders.cancel(for: checklist.id)
         modelContext.delete(checklist)

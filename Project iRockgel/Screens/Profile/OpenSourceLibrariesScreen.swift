@@ -15,7 +15,7 @@ private struct Library: Identifiable {
 }
 
 /*
- * What the app is built with (SRS 6.3.5).
+ * What the app is built with (SRS R2.6e).
  *
  * MAINTENANCE: the iOS app uses no third-party libraries yet. When a
  * Swift package is added, list it here with its license.

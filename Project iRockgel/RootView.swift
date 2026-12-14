@@ -7,7 +7,7 @@ import SwiftUI
 import SwiftData
 
 /// Shows onboarding until the couple's details are saved, then the full app
-/// (SRS 5.1 and testing b.a, b.f).
+/// (SRS R2.1 and test T-R2).
 ///
 /// Checking the saved profile, rather than a separate "onboarded" flag,
 /// matches the Android app: anyone who already has a complete profile skips

@@ -8,7 +8,7 @@ import Foundation
 /// The names under which the app's settings are saved in `UserDefaults`.
 ///
 /// Renaming a key loses what was saved under the old name. The names match
-/// the Android app's DataStore keys so backups can be shared later (SRS 7.4).
+/// the Android app's DataStore keys so backups can be shared later (SRS R10).
 enum StorageKeys {
     static let partnerOneName = "partner_one_name"
     static let partnerTwoName = "partner_two_name"
@@ -16,7 +16,7 @@ enum StorageKeys {
     static let themeMode = "theme_mode"
 }
 
-/// The couple's basic information (SRS 5.2 and 6.1): both partners' names
+/// The couple's basic information (SRS R2.1 and R2.5): both partners' names
 /// and the wedding date.
 ///
 /// Onboarding and the Edit Profile screen fill one of these in and save it
@@ -27,7 +27,7 @@ struct UserProfile: Equatable {
     /// The wedding day at midnight, or nil if it hasn't been set yet.
     var weddingDate: Date?
 
-    /// True when every required detail is filled in (SRS 5.2).
+    /// True when every required detail is filled in (SRS R2.1).
     var isComplete: Bool {
         !partnerOneName.trimmed.isEmpty && !partnerTwoName.trimmed.isEmpty && weddingDate != nil
     }

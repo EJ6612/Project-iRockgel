@@ -45,11 +45,11 @@ enum DayLayout {
     /// Where something falls on one day.
     enum DayPart: Equatable {
         /// It covers the whole day: shown as a thin bar above the time grid
-        /// instead of a 24-hour block (SRS 2.3.2.5.2).
+        /// instead of a 24-hour block (SRS R4.9).
         case allDay
         /// It covers this part of the day, in minutes from midnight. An
         /// event that carries on into the next day ends at `minutesPerDay`
-        /// and starts the next day at 0 (SRS 2.3.2.5.1).
+        /// and starts the next day at 0 (SRS R4.8).
         case minutes(start: Int, end: Int)
     }
 
@@ -86,7 +86,7 @@ enum DayLayout {
     }
 
     /// Where a segment goes: `column` out of `columnCount` side by side.
-    /// Its width is 1 / `columnCount` of the day view (SRS 2.3.2.6).
+    /// Its width is 1 / `columnCount` of the day view (SRS R4.10).
     struct Placement<Item: Identifiable>: Identifiable {
         let item: Item
         let startMinute: Int
@@ -97,7 +97,7 @@ enum DayLayout {
         var id: Item.ID { item.id }
     }
 
-    /// Splits overlapping segments into side-by-side columns (SRS 2.3.2.6).
+    /// Splits overlapping segments into side-by-side columns (SRS R4.10).
     ///
     /// Segments are grouped into clusters: ones that overlap each other,
     /// directly or through a chain of overlaps. Within a cluster each goes in

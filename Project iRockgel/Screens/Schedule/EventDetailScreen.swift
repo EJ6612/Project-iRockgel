@@ -6,7 +6,7 @@
 import SwiftData
 import SwiftUI
 
-/// One event's page (SRS 2.2.4): every detail, with the linked vendors and
+/// One event's page (SRS R3.2): every detail, with the linked vendors and
 /// checklists, each of which opens its page. Editing happens in the editor,
 /// opened with Edit.
 struct EventDetailScreen: View {
@@ -81,7 +81,7 @@ struct EventDetailScreen: View {
                 Label(EventFormatting.reminderText(for: event), systemImage: "bell")
             }
 
-            // SRS 2.2.4.6: opens in Maps.
+            // SRS R3.2e: opens in Maps.
             if !event.location.isEmpty {
                 Section("Location") {
                     if let url = ContactLinks.mapsURL(address: event.location) {
@@ -101,7 +101,7 @@ struct EventDetailScreen: View {
                 }
             }
 
-            // SRS 2.2.4.7. Tap one to open its page.
+            // SRS R3.2f. Tap one to open its page.
             Section("Linked Vendors") {
                 if event.sortedVendors.isEmpty {
                     Text("No linked vendors.")
@@ -119,7 +119,7 @@ struct EventDetailScreen: View {
                 }
             }
 
-            // SRS 2.2.4.8.
+            // SRS R3.2f.
             Section("Linked Checklists") {
                 if event.sortedChecklists.isEmpty {
                     Text("No linked checklists.")

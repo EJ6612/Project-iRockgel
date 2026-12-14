@@ -9,14 +9,14 @@ import SwiftUI
 /// The couple's basic information as form sections: both partners' names
 /// and the wedding date.
 ///
-/// Shared by the Edit Profile screen (SRS 6.1) and, later, onboarding
-/// (SRS 5.2), so both ask for the same things in the same way. Place it
+/// Shared by the Edit Profile screen (SRS R2.5) and, later, onboarding
+/// (SRS R2.1), so both ask for the same things in the same way. Place it
 /// inside a `Form`.
 struct ProfileFormFields: View {
     @Binding var profile: UserProfile
 
     var body: some View {
-        // SRS 5.2.1 / 6.1.1 and 5.2.2 / 6.1.2.
+        // SRS R2.1 and R2.5a–b.
         Section("Names") {
             TextField("Partner #1 name", text: $profile.partnerOneName)
                 .textContentType(.name)
@@ -26,7 +26,7 @@ struct ProfileFormFields: View {
                 .textInputAutocapitalization(.words)
         }
 
-        // SRS 5.2.3 / 6.1.3 and 2.1.1: the wedding day.
+        // SRS R2.1, R2.5c and R4.11: the wedding day.
         Section("Wedding Date") {
             if let weddingDate = profile.weddingDate {
                 DatePicker(

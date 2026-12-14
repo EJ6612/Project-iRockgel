@@ -5,7 +5,7 @@
 
 import UserNotifications
 
-/// Asking for, and checking, permission to show reminders (SRS 1.3.1).
+/// Asking for, and checking, permission to show reminders (SRS R9.1).
 enum NotificationAccess {
     /// True if the system hasn't asked the user yet.
     static func isUndecided() async -> Bool {

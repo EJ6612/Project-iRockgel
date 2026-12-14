@@ -7,8 +7,8 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// The Checklists section: every checklist the couple has made (SRS 4.1,
-/// testing f.d), sorted by title as on Android. Tapping one opens its page.
+/// The Checklists section: every checklist the couple has made (SRS R7.1,
+/// test T-R7), sorted by title as on Android. Tapping one opens its page.
 struct ChecklistsScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var checklists: [Checklist]
@@ -51,7 +51,7 @@ struct ChecklistsScreen: View {
                 }
             }
             .planningDestinations()
-            // SRS 4.2.1: a new checklist opens its page once saved, ready
+            // SRS R7.2: a new checklist opens its page once saved, ready
             // for items.
             .onChange(of: ReminderRouter.shared.pending, initial: true) {
                 openTappedReminder()
@@ -100,7 +100,7 @@ private struct ChecklistRow: View {
 
             if let dueText = ChecklistFormatting.dueText(for: checklist),
                let dueDay = checklist.dueDay {
-                // SRS 4.2.5: the countdown to the checklist's date.
+                // SRS R7.3: the countdown to the checklist's date.
                 Text("\(dueText) · \(ChecklistFormatting.countdownText(dueDay: dueDay))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

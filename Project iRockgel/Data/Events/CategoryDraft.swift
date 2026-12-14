@@ -6,7 +6,7 @@
 import Foundation
 
 /// A category's name, colour and emoji while they are being edited
-/// (SRS 2.4.1). Nothing is saved until `apply(to:)`.
+/// (SRS R5.2). Nothing is saved until `apply(to:)`.
 struct CategoryDraft: Equatable {
     var name = ""
     var colorARGB = CategoryColors.choices[0].argb
@@ -20,7 +20,7 @@ struct CategoryDraft: Equatable {
         emoji = category.emoji
     }
 
-    /// A category needs a name and an emoji (SRS 2.4.1).
+    /// A category needs a name and an emoji (SRS R5.2).
     var isValid: Bool {
         !name.trimmed.isEmpty && !emoji.isEmpty
     }

@@ -6,19 +6,19 @@
 import Foundation
 import SwiftData
 
-/// A checklist, e.g. "Pack for the honeymoon" (SRS 4.2).
+/// A checklist, e.g. "Pack for the honeymoon" (SRS R7.2).
 ///
 /// Deleting a checklist deletes its items too, and removes it from any
-/// event or vendor it was linked to (SRS 1.4.1).
+/// event or vendor it was linked to (SRS R8.4).
 @Model
 final class Checklist {
     /// A stable ID, used for its reminder and, later, for backups.
     var id: UUID = UUID()
 
-    /// SRS 4.2.4.1.
+    /// SRS R7.2a.
     var title: String = ""
 
-    /// SRS 4.2.4.3: the day, saved as text such as "2027-04-17" (see
+    /// SRS R7.2c: the day, saved as text such as "2027-04-17" (see
     /// `DayText`), or nil for no date. A plain day keeps the checklist on the
     /// same day if the phone changes time zone, as on Android.
     var dueDayText: String?
@@ -30,15 +30,15 @@ final class Checklist {
     /// True to show a reminder notification when the checklist is due.
     var remind: Bool = false
 
-    /// SRS 4.2.4.2 and 4.3. Unordered: use `sortedItems` for display.
+    /// SRS R7.2b and R7.4. Unordered: use `sortedItems` for display.
     @Relationship(deleteRule: .cascade, inverse: \ChecklistItem.checklist)
     var items: [ChecklistItem] = []
 
-    /// SRS 4.2.4.5: the vendors this checklist is linked to. The same links
+    /// SRS R7.2e: the vendors this checklist is linked to. The same links
     /// as each vendor's `checklists`. Unordered: use `sortedVendors`.
     var vendors: [Vendor] = []
 
-    /// SRS 4.2.4.4: the events this checklist is linked to. The same links
+    /// SRS R7.2e: the events this checklist is linked to. The same links
     /// as each event's `checklists`. Unordered: use `sortedEvents`.
     var events: [Event] = []
 
@@ -66,7 +66,7 @@ final class Checklist {
         )
     }
 
-    /// The items in the user's order (SRS 4.3.3.3).
+    /// The items in the user's order (SRS R7.4e).
     var sortedItems: [ChecklistItem] {
         items.sorted { first, second in
             if first.position != second.position {
@@ -93,15 +93,15 @@ final class Checklist {
     }
 }
 
-/// One line in a checklist (SRS 4.3), e.g. "Book the photographer". It is
-/// shown as plain text (SRS 4.3.4).
+/// One line in a checklist (SRS R7.4), e.g. "Book the photographer". It is
+/// shown as plain text (SRS R7.4a).
 @Model
 final class ChecklistItem {
     var id: UUID = UUID()
     var title: String = ""
     var isComplete: Bool = false
 
-    /// The order within the checklist, lowest first (SRS 4.3.3.3). Positions
+    /// The order within the checklist, lowest first (SRS R7.4e). Positions
     /// only need to be in the right order; gaps are fine.
     var position: Int = 0
 

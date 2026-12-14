@@ -363,7 +363,7 @@ struct VendorTests {
         vendor.checklists = [checklist]
         try context.save()
 
-        // SRS 1.4.1: the other item no longer shows the link.
+        // SRS R8.4: the other item no longer shows the link.
         VendorStore.delete(vendor, in: context)
         #expect(checklist.vendors.isEmpty)
     }

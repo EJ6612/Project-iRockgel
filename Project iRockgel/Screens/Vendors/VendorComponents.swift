@@ -6,7 +6,7 @@
 import SwiftData
 import SwiftUI
 
-/// The vendor's type emoji in a tinted circle (SRS 3.1.3.1.2). Hidden from
+/// The vendor's type emoji in a tinted circle (SRS R6.2b). Hidden from
 /// VoiceOver, which reads the vendor's name instead.
 struct VendorEmojiBadge: View {
     let emoji: String

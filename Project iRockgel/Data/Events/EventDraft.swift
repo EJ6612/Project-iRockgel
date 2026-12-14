@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// An event's details while they are being edited (SRS 2.2.4). Nothing is
+/// An event's details while they are being edited (SRS R3.2). Nothing is
 /// saved to the event until `apply(to:categories:vendors:checklists:)`.
 struct EventDraft: Equatable {
     var title = ""

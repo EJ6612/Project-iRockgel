@@ -6,7 +6,7 @@
 import SwiftData
 import SwiftUI
 
-/// The Vendors section: a scrolling list of vendor cards (SRS 3.1, 3.1.2),
+/// The Vendors section: a scrolling list of vendor cards (SRS R6.1),
 /// sorted by name. Tapping a card opens the vendor's page.
 struct VendorsScreen: View {
     @Environment(\.modelContext) private var modelContext
@@ -43,7 +43,7 @@ struct VendorsScreen: View {
             }
             .navigationTitle("Vendors")
             .toolbar {
-                // SRS 3.1.1: add a vendor.
+                // SRS R6.1: add a vendor.
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add Vendor", systemImage: "plus") {
                         isAddingVendor = true
@@ -70,7 +70,7 @@ struct VendorsScreen: View {
     }
 }
 
-/// One vendor card (SRS 3.1.3): the type emoji and name, which open the
+/// One vendor card (SRS R6.2): the type emoji and name, which open the
 /// vendor's page, then the contact buttons and an open button.
 private struct VendorCard: View {
     let vendor: Vendor
@@ -78,7 +78,7 @@ private struct VendorCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            // SRS 3.1.3.1.1, 3.1.3.1.2. A separate button from the contact
+            // SRS R6.2a, R6.2b. A separate button from the contact
             // buttons, so each does only its own thing when tapped.
             Button(action: onOpen) {
                 HStack(spacing: 12) {
@@ -93,10 +93,10 @@ private struct VendorCard: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the vendor's page")
 
-            // SRS 3.1.3.1.3 to 3.1.3.1.5.
+            // SRS R6.2c to R6.2e.
             VendorQuickActions(vendor: vendor)
 
-            // SRS 3.1.3.1.6: open the full vendor page. VoiceOver users use
+            // SRS R6.2f: open the full vendor page. VoiceOver users use
             // the name button above instead.
             Button(action: onOpen) {
                 Image(systemName: "chevron.right")

@@ -7,12 +7,12 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// A category for schedule events, e.g. "Ceremony 💍" in pink (SRS 2.4).
+/// A category for schedule events, e.g. "Ceremony 💍" in pink (SRS R5).
 /// Event blocks are drawn in their category's colour with its emoji.
 ///
 /// The built-in "Other" category can be renamed and recoloured but not
 /// deleted. Events with no category, or whose category is deleted, show as
-/// "Other" (SRS 2.4.3, testing d.b.b).
+/// "Other" (SRS R5.4, test T-R5).
 @Model
 final class EventCategory {
     /// The `id` of the built-in "Other" category. The same as on Android.
@@ -22,13 +22,13 @@ final class EventCategory {
     /// ones, a random one for the user's own.
     var id: String = UUID().uuidString
 
-    /// SRS 2.4.1.1.
+    /// SRS R5.2a.
     var name: String = ""
 
-    /// SRS 2.4.1.2, as an ARGB number such as 0xFFF06292, as on Android.
+    /// SRS R5.2b, as an ARGB number such as 0xFFF06292, as on Android.
     var colorARGB: Int = 0xFF9E9E9E
 
-    /// SRS 2.4.1.3.
+    /// SRS R5.2c.
     var emoji: String = "📌"
 
     /// The events in this category. Deleting the category leaves them with
@@ -173,7 +173,7 @@ enum CategorySeeder {
 
 /// Deleting categories.
 enum CategoryStore {
-    /// Deletes a category (SRS 2.4.3). Its events are left with none, so
+    /// Deletes a category (SRS R5.4). Its events are left with none, so
     /// they show as "Other". "Other" itself can't be deleted.
     static func delete(_ category: EventCategory, in context: ModelContext) {
         guard !category.isOther else { return }

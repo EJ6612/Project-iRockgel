@@ -8,8 +8,8 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// The sheet for adding a new checklist or editing one (SRS 4.2.1, 4.2.3,
-/// 4.2.4): its title, its optional date, time and reminder, and its linked
+/// The sheet for adding a new checklist or editing one (SRS R7.2):
+/// its title, its optional date, time and reminder, and its linked
 /// vendors and events. Items are added on the checklist's own page.
 ///
 /// Like Edit Profile, nothing is saved until Save is tapped, and cancelling
@@ -70,7 +70,7 @@ struct ChecklistEditorScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                // SRS 4.2.4.1: required.
+                // SRS R7.2a: required.
                 Section("Title") {
                     TextField("Title", text: $draft.title)
                         .focused($isTitleFocused)
@@ -79,7 +79,7 @@ struct ChecklistEditorScreen: View {
 
                 dateSection
 
-                // SRS 4.2.4.5: tick the vendors to link.
+                // SRS R7.2e: tick the vendors to link.
                 Section("Linked Vendors") {
                     if vendors.isEmpty {
                         Text("No vendors yet. Add them in the Vendors tab to link them here.")
@@ -96,12 +96,12 @@ struct ChecklistEditorScreen: View {
                     }
                 }
 
-                // SRS 4.2.4.4: tick the events to link.
+                // SRS R7.2e: tick the events to link.
                 LinkEventsSection(events: events, linkedIDs: draft.linkedEventIDs) { event in
                     draft.toggleLink(to: event)
                 }
 
-                // SRS 4.2.2: delete (editing only).
+                // SRS R7.2: delete (editing only).
                 if !isNewChecklist {
                     Section {
                         Button("Delete Checklist", role: .destructive) {
@@ -146,7 +146,7 @@ struct ChecklistEditorScreen: View {
         }
     }
 
-    /// SRS 4.2.4.3: an optional date, with an optional time and a reminder.
+    /// SRS R7.2c: an optional date, with an optional time and a reminder.
     @ViewBuilder
     private var dateSection: some View {
         Section {

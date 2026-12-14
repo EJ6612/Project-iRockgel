@@ -7,8 +7,8 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// The sheet for adding a new vendor or editing one (SRS 3.2.1, 3.2.3,
-/// 3.2.4): name, type emoji, contact details, linked checklists and events,
+/// The sheet for adding a new vendor or editing one (SRS R6.3):
+/// name, type emoji, contact details, linked checklists and events,
 /// and notes.
 ///
 /// Like the other editors, nothing is saved until Save is tapped, and
@@ -55,7 +55,7 @@ struct VendorEditorScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                // SRS 3.2.4.1: required.
+                // SRS R6.3a: required.
                 Section("Name") {
                     TextField("Name", text: $draft.name)
                         .focused($isNameFocused)
@@ -67,18 +67,18 @@ struct VendorEditorScreen: View {
                 contactSection
                 linkedChecklistsSection
 
-                // SRS 3.2.4.6: tick the events to link.
+                // SRS R6.3f: tick the events to link.
                 LinkEventsSection(events: events, linkedIDs: draft.linkedEventIDs) { event in
                     draft.toggleLink(to: event)
                 }
 
-                // SRS 3.2.4.8.
+                // SRS R6.3g.
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .lineLimit(3...)
                 }
 
-                // SRS 3.2.2: delete (editing only).
+                // SRS R6.3: delete (editing only).
                 if !isNewVendor {
                     Section {
                         Button("Delete Vendor", role: .destructive) {
@@ -113,7 +113,7 @@ struct VendorEditorScreen: View {
         }
     }
 
-    /// SRS 3.2.4.2: the type emoji, from the suggestions or any emoji.
+    /// SRS R6.3b: the type emoji, from the suggestions or any emoji.
     private var typeSection: some View {
         Section {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
@@ -157,7 +157,7 @@ struct VendorEditorScreen: View {
         }
     }
 
-    /// SRS 3.2.4.3 to 3.2.4.5.
+    /// SRS R6.3c to R6.3e.
     private var contactSection: some View {
         Section("Contact") {
             TextField("Phone number", text: $draft.phone)
@@ -181,7 +181,7 @@ struct VendorEditorScreen: View {
         }
     }
 
-    /// SRS 3.2.4.7: tick the checklists to link.
+    /// SRS R6.3f: tick the checklists to link.
     private var linkedChecklistsSection: some View {
         Section("Linked Checklists") {
             if checklists.isEmpty {

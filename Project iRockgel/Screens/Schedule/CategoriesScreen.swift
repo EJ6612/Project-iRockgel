@@ -102,7 +102,7 @@ struct CategoryBadge: View {
     }
 }
 
-/// The sheet for adding or editing a category (SRS 2.4.1): its name, emoji
+/// The sheet for adding or editing a category (SRS R5.2): its name, emoji
 /// and colour.
 struct CategoryEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
@@ -150,7 +150,7 @@ struct CategoryEditorScreen: View {
                     .listRowBackground(Color.clear)
                 }
 
-                // SRS 2.4.1.1: required.
+                // SRS R5.2a: required.
                 Section("Name") {
                     TextField("Name", text: $draft.name)
                         .focused($isNameFocused)
@@ -163,7 +163,7 @@ struct CategoryEditorScreen: View {
                     EmojiField(placeholder: "Or pick any emoji from the keyboard", emoji: $draft.emoji)
                 }
 
-                // SRS 2.4.1.2.
+                // SRS R5.2b.
                 Section("Colour") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 12)], spacing: 12) {
                         ForEach(CategoryColors.choices) { choice in
@@ -190,7 +190,7 @@ struct CategoryEditorScreen: View {
                     .padding(.vertical, 4)
                 }
 
-                // SRS 2.4.3: any category but "Other" can be deleted.
+                // SRS R5.4: any category but "Other" can be deleted.
                 if let category, !category.isGone, !category.isOther {
                     Section {
                         Button("Delete Category", role: .destructive) {

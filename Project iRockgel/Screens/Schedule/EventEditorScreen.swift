@@ -8,8 +8,8 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// The sheet for adding a new event or editing one (SRS 2.2.1, 2.2.3,
-/// 2.2.4): title, start and end, category, reminder, location, linked
+/// The sheet for adding a new event or editing one (SRS R3.1,
+/// R3.2): title, start and end, category, reminder, location, linked
 /// vendors and checklists, and notes.
 ///
 /// Like the other editors, nothing is saved until Save is tapped, and
@@ -67,7 +67,7 @@ struct EventEditorScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                // SRS 2.2.4.1: required.
+                // SRS R3.2a: required.
                 Section("Title") {
                     TextField("Title", text: $draft.title)
                         .focused($isTitleFocused)
@@ -78,14 +78,14 @@ struct EventEditorScreen: View {
                 categorySection
                 reminderSection
 
-                // SRS 2.2.4.6.
+                // SRS R3.2e.
                 Section("Location") {
                     TextField("Location", text: $draft.location, axis: .vertical)
                         .textContentType(.fullStreetAddress)
                         .lineLimit(1...3)
                 }
 
-                // SRS 2.2.4.7.
+                // SRS R3.2f.
                 Section("Linked Vendors") {
                     if vendors.isEmpty {
                         Text("No vendors yet. Add them in the Vendors tab to link them here.")
@@ -102,7 +102,7 @@ struct EventEditorScreen: View {
                     }
                 }
 
-                // SRS 2.2.4.8.
+                // SRS R3.2f.
                 Section("Linked Checklists") {
                     if checklists.isEmpty {
                         Text("No checklists yet. Add them in the Checklists tab to link them here.")
@@ -119,13 +119,13 @@ struct EventEditorScreen: View {
                     }
                 }
 
-                // SRS 2.2.4.9.
+                // SRS R3.2g.
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .lineLimit(3...)
                 }
 
-                // SRS 2.2.2: delete (editing only).
+                // SRS R3.1: delete (editing only).
                 if !isNewEvent {
                     Section {
                         Button("Delete Event", role: .destructive) {
@@ -221,7 +221,7 @@ struct EventEditorScreen: View {
         }
     }
 
-    /// SRS 2.2.4.5: a preset time before the start, or a custom time.
+    /// SRS R3.2d: a preset time before the start, or a custom time.
     private var reminderSection: some View {
         Section {
             Picker("Remind Me", selection: reminderChoice) {

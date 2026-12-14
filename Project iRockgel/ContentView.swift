@@ -8,7 +8,7 @@
 import SwiftUI
 import SwiftData
 
-/// The four sections in the bottom navigation strip (SRS 1.1.3).
+/// The four sections in the bottom navigation strip (SRS R1.1).
 enum AppTab: Hashable {
     case schedule
     case vendors
@@ -17,10 +17,10 @@ enum AppTab: Hashable {
 }
 
 /// The home screen: the bottom navigation strip and the screen for each
-/// section. Selecting a tab opens its part of the app (SRS 1.1.3.1).
+/// section. Selecting a tab opens its part of the app (SRS R1.1).
 ///
 /// On iOS 26 and later the system draws the tab bar in Liquid Glass; on
-/// iOS 18 it uses the standard iOS 18 tab bar (SRS 1.1.2).
+/// iOS 18 it uses the standard iOS 18 tab bar (SRS R1.2).
 struct ContentView: View {
     // Schedule opens first, as on Android.
     @State private var selectedTab: AppTab = .schedule

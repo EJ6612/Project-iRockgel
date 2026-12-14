@@ -6,27 +6,27 @@
 import Foundation
 import SwiftData
 
-/// A scheduled event on the calendar (SRS 2.2), with the properties from
-/// SRS 2.2.4.
+/// A scheduled event on the calendar (SRS R3), with the properties from
+/// SRS R3.2.
 ///
 /// Deleting an event removes it from any vendor or checklist it was linked
-/// to (SRS 1.4.1).
+/// to (SRS R8.4).
 @Model
 final class Event {
     var id: UUID = UUID()
 
-    /// SRS 2.2.4.1.
+    /// SRS R3.2a.
     var title: String = ""
 
-    /// SRS 2.2.4.2 and 2.2.4.3, saved with no time zone (see
+    /// SRS R3.2b, saved with no time zone (see
     /// `LocalDateTimeText`). Use `start` and `end`.
     var startText: String = ""
     var endText: String = ""
 
-    /// SRS 2.2.4.4. Nil shows as "Other".
+    /// SRS R3.2c. Nil shows as "Other".
     var category: EventCategory?
 
-    /// SRS 2.2.4.5: minutes before the start to remind the user (0 = at the
+    /// SRS R3.2d: minutes before the start to remind the user (0 = at the
     /// start), or nil for no reminder. Unused when `customReminderText` is set.
     var reminderMinutesBefore: Int?
 
@@ -34,17 +34,17 @@ final class Event {
     /// `startText`. It stays put if the event moves.
     var customReminderText: String?
 
-    /// SRS 2.2.4.6.
+    /// SRS R3.2e.
     var location: String = ""
 
-    /// SRS 2.2.4.9.
+    /// SRS R3.2g.
     var notes: String = ""
 
-    /// SRS 2.2.4.7. The same links as each vendor's `events`.
+    /// SRS R3.2f. The same links as each vendor's `events`.
     @Relationship(deleteRule: .nullify, inverse: \Vendor.events)
     var vendors: [Vendor] = []
 
-    /// SRS 2.2.4.8. The same links as each checklist's `events`.
+    /// SRS R3.2f. The same links as each checklist's `events`.
     @Relationship(deleteRule: .nullify, inverse: \Checklist.events)
     var checklists: [Checklist] = []
 
@@ -89,7 +89,7 @@ final class Event {
     }
 
     /// Moves the event earlier (negative) or later (positive), keeping its
-    /// length (SRS 2.3.2.2).
+    /// length (SRS R4.7).
     func move(byMinutes minutes: Int) {
         guard minutes != 0 else { return }
         let calendar = Calendar.current
@@ -130,7 +130,7 @@ enum EventStore {
         EventReminders.update(for: event)
     }
 
-    /// Deletes an event (SRS 2.2.2) and its reminder. Its links go with it.
+    /// Deletes an event (SRS R3.1) and its reminder. Its links go with it.
     static func delete(_ event: Event, in modelContext: ModelContext) {
         EventReminders.cancel(for: event.id)
         modelContext.delete(event)

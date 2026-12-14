@@ -332,7 +332,7 @@ private struct EventBlock: View {
         .onTapGesture(perform: onOpen)
         .gesture(dragToMove)
         // VoiceOver reads it as one button, with move actions
-        // (SRS 8.4.1).
+        // (SRS R15.3).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             "\(event.title), \(timing), \(style.name)"

@@ -8,7 +8,7 @@ import Foundation
 /// How an event's times and reminder are shown.
 enum EventFormatting {
     /// "3:00 PM – 4:30 PM", or "11:00 PM – 1:00 AM (+1)" when it ends on a
-    /// later day (SRS 2.3.2.5.1).
+    /// later day (SRS R4.8).
     static func timingText(start: Date, end: Date, calendar: Calendar = .current) -> String {
         let startText = start.formatted(date: .omitted, time: .shortened)
         let endText = end.formatted(date: .omitted, time: .shortened)
@@ -43,7 +43,7 @@ enum EventFormatting {
         ).day ?? 0
     }
 
-    /// The reminder choices (SRS 2.2.4.5): minutes before the start, or nil
+    /// The reminder choices (SRS R3.2d): minutes before the start, or nil
     /// for none. A custom date and time can be picked as well.
     static let reminderChoices: [Int?] = [nil, 0, 5, 15, 30, 60, 1440]
 

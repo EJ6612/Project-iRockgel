@@ -17,12 +17,12 @@ struct DiagnosticItem: Identifiable {
     var id: String { key }
 }
 
-/// Gathers basic app and phone information for troubleshooting (SRS 8.2.2.1).
+/// Gathers basic app and phone information for troubleshooting (SRS R14.7).
 ///
 /// PRIVACY: this only reads general technical details. It never includes the
 /// couple's names, wedding date, vendors, events or checklists. Nothing is
 /// sent from here: the user reviews the email and sends it from their own
-/// email app (SRS 8.2.1).
+/// email app (SRS R14.7).
 enum DeviceDiagnostics {
     /// Where diagnostics emails go. The same address as the Android app.
     static let emailAddress = "ej6612.dev@outlook.com"
