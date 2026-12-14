@@ -7,15 +7,15 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// The sheet for editing the couple's basic information (SRS 6.1): both
+/// The sheet for editing the couple's basic information (SRS R2.5): both
 /// partners' names and the wedding date.
 ///
-/// All three are required, as in onboarding (SRS 5.2). Nothing is saved
+/// All three are required, as in onboarding (SRS R2.1). Nothing is saved
 /// until the user taps Save, and cancelling with unsaved changes asks first.
 ///
 /// When the wedding date changes and events start on the old date, the
 /// user chooses whether to move them to the new date, delete them, or leave
-/// them where they are (SRS 2.3.2.7).
+/// them where they are (SRS R4.11).
 struct ProfileEditScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext

@@ -7,7 +7,7 @@ import Foundation
 
 /// The Schedule tab's title and date header text.
 enum ScheduleFormatting {
-    /// The countdown shown as the tab's title (SRS 2.1): "120 days to go",
+    /// The countdown shown as the tab's title (SRS R4): "120 days to go",
     /// "1 day to go", "Today's the day!", "3 days since the wedding", or
     /// "Schedule" when no wedding date is set.
     static func countdownTitle(weddingDay: Date?, today: Date = .now, calendar: Calendar = .current) -> String {
@@ -43,15 +43,27 @@ enum ScheduleFormatting {
         }
     }
 
-    /// "9 AM", "12 PM": the time grid's hour labels.
+    /// The time grid's markers (SRS R4.1): a time of day in minutes from
+    /// midnight, in the phone's style, e.g. "00:00" and "23:59", or
+    /// "12:00 AM" and "11:59 PM".
+    static func timeText(minute: Int, calendar: Calendar = .current) -> String {
+        let date = calendar.date(
+            bySettingHour: minute / 60,
+            minute: minute % 60,
+            second: 0,
+            of: calendar.startOfDay(for: .now)
+        ) ?? .now
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+
+    /// The marker for the start of `hour`, e.g. "09:00".
     static func hourText(_ hour: Int, calendar: Calendar = .current) -> String {
-        let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now
-        return date.formatted(.dateTime.hour())
+        timeText(minute: hour * 60, calendar: calendar)
     }
 }
 
 /// What to do with the old wedding day's events when the wedding date
-/// changes (SRS 2.3.2.7).
+/// changes (SRS R4.11).
 enum WeddingDayChange {
     /// The events starting on `day`.
     static func events(startingOn day: Date, in events: [Event], calendar: Calendar = .current) -> [Event] {

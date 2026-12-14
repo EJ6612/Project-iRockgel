@@ -8,8 +8,8 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// The sheet for adding a new event or editing one (SRS 2.2.1, 2.2.3,
-/// 2.2.4): title, start and end, category, reminder, location, linked
+/// The sheet for adding a new event or editing one (SRS R3.1,
+/// R3.2): title, start and end, category, reminder, location, linked
 /// vendors and checklists, and notes.
 ///
 /// Like the other editors, nothing is saved until Save is tapped, and
@@ -30,6 +30,11 @@ struct EventEditorScreen: View {
     @State private var draft: EventDraft
 
     @State private var isShowingDeleteDialog = false
+    @State private var isShowingTimeProblem = false
+    /// Why the saved reminder won't show, if it won't (SRS R9.7).
+    @State private var reminderWarning: ReminderWarning?
+    /// A new event once saved, so saving again can't add a second one.
+    @State private var savedEvent: Event?
     @State private var isManagingCategories = false
     @State private var notificationsAreOff = false
     @FocusState private var isTitleFocused: Bool
@@ -37,14 +42,16 @@ struct EventEditorScreen: View {
     /// - Parameters:
     ///   - event: the event to edit, or nil to add a new one.
     ///   - day: the day a new event goes on.
+    ///   - startMinute: when a new event starts, in minutes after midnight,
+    ///     or nil for 9:00 AM.
     ///   - onDeleted: called after the event is deleted.
-    init(event: Event?, day: Date = .now, onDeleted: @escaping () -> Void = {}) {
+    init(event: Event?, day: Date = .now, startMinute: Int? = nil, onDeleted: @escaping () -> Void = {}) {
         self.event = event
         self.onDeleted = onDeleted
 
         // A deleted event can't be read. This sheet can be rebuilt just
         // after it deletes the event, so that case gets a new draft.
-        let draft = event.flatMap { $0.isGone ? nil : EventDraft(event: $0) } ?? EventDraft(day: day)
+        let draft = event.flatMap { $0.isGone ? nil : EventDraft(event: $0) } ?? EventDraft(day: day, startMinute: startMinute)
         _originalDraft = State(initialValue: draft)
         _draft = State(initialValue: draft)
     }
@@ -60,7 +67,7 @@ struct EventEditorScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                // SRS 2.2.4.1: required.
+                // SRS R3.2a: required.
                 Section("Title") {
                     TextField("Title", text: $draft.title)
                         .focused($isTitleFocused)
@@ -71,14 +78,14 @@ struct EventEditorScreen: View {
                 categorySection
                 reminderSection
 
-                // SRS 2.2.4.6.
+                // SRS R3.2e.
                 Section("Location") {
                     TextField("Location", text: $draft.location, axis: .vertical)
                         .textContentType(.fullStreetAddress)
                         .lineLimit(1...3)
                 }
 
-                // SRS 2.2.4.7.
+                // SRS R3.2f.
                 Section("Linked Vendors") {
                     if vendors.isEmpty {
                         Text("No vendors yet. Add them in the Vendors tab to link them here.")
@@ -95,7 +102,7 @@ struct EventEditorScreen: View {
                     }
                 }
 
-                // SRS 2.2.4.8.
+                // SRS R3.2f.
                 Section("Linked Checklists") {
                     if checklists.isEmpty {
                         Text("No checklists yet. Add them in the Checklists tab to link them here.")
@@ -112,13 +119,13 @@ struct EventEditorScreen: View {
                     }
                 }
 
-                // SRS 2.2.4.9.
+                // SRS R3.2g.
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .lineLimit(3...)
                 }
 
-                // SRS 2.2.2: delete (editing only).
+                // SRS R3.1: delete (editing only).
                 if !isNewEvent {
                     Section {
                         Button("Delete Event", role: .destructive) {
@@ -132,10 +139,20 @@ struct EventEditorScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .editorToolbar(
                 hasUnsavedChanges: hasUnsavedChanges,
-                canSave: draft.isValid,
+                // A bad end time doesn't disable Save: tapping it says
+                // what is wrong instead (SRS R3, test T-R3 step 5).
+                canSave: draft.hasTitle,
                 discardMessage: "Your changes to this event will not be saved.",
                 onSave: save
             )
+            .reminderWarningAlert($reminderWarning) {
+                dismiss()
+            }
+            .alert("Can't Save Event", isPresented: $isShowingTimeProblem) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(draft.timeProblem ?? "")
+            }
             .confirmationDialog(
                 "Delete this event?",
                 isPresented: $isShowingDeleteDialog,
@@ -169,22 +186,25 @@ struct EventEditorScreen: View {
         }
     }
 
-    /// SRS 2.2.4.2 and 2.2.4.3. The end can be on a later day
-    /// (SRS 2.3.2.5).
+    /// SRS R3.2b. The end can be on a later day (SRS R4.8), but must be
+    /// after the start. It isn't held back in the picker, so a wrong end
+    /// can be seen and is explained.
     private var timeSection: some View {
         Section {
             DatePicker("Starts", selection: $draft.start)
-            DatePicker("Ends", selection: $draft.end, in: draft.start...)
+            DatePicker("Ends", selection: $draft.end)
         } header: {
             Text("Time")
         } footer: {
-            if !draft.endIsValid {
-                Text("The event can't end before it starts.")
+            if let problem = draft.timeProblem {
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
             }
         }
     }
 
-    /// SRS 2.2.4.4.
+    /// SRS R3.2c and R3.3: any category, changed at any time. A new event
+    /// starts in "Other" (SRS R5.4).
     private var categorySection: some View {
         Section("Category") {
             Picker("Category", selection: $draft.categoryID) {
@@ -201,7 +221,7 @@ struct EventEditorScreen: View {
         }
     }
 
-    /// SRS 2.2.4.5: a preset time before the start, or a custom time.
+    /// SRS R3.2d: a preset time before the start, or a custom time.
     private var reminderSection: some View {
         Section {
             Picker("Remind Me", selection: reminderChoice) {
@@ -279,17 +299,33 @@ struct EventEditorScreen: View {
     }
 
     private func save() {
+        // SRS R3.2b: refused, with a message, and nothing is changed.
+        guard draft.endIsValid else {
+            isShowingTimeProblem = true
+            return
+        }
+
         let target: Event
-        if let event {
-            target = event
+        if let existing = event ?? savedEvent {
+            target = existing
         } else {
             target = Event(title: "", start: draft.start, end: draft.end)
             modelContext.insert(target)
+            savedEvent = target
         }
 
         draft.apply(to: target, categories: categories, vendors: vendors, checklists: checklists)
         EventStore.saveChanges(to: target, in: modelContext)
-        dismiss()
+
+        // SRS R9.7: says so if the reminder won't show, then closes.
+        let reminderDate = target.reminderDate
+        Task {
+            if let warning = await ReminderWarning.check(reminderAt: reminderDate) {
+                reminderWarning = warning
+            } else {
+                dismiss()
+            }
+        }
     }
 
     private func delete() {

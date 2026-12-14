@@ -5,25 +5,25 @@
 
 import Foundation
 
-/// Details shown in the About section of the Profile tab (SRS 6.3).
+/// Details shown in the About section of the Profile tab (SRS R2.6).
 enum AppInfo {
-    /// SRS 6.3.1.
+    /// SRS R2.6a.
     static let developerName = "Elijah Dodge"
 
-    /// SRS 6.3.4: the iOS app's repository.
+    /// SRS R2.6d: the iOS app's repository.
     static let repositoryURL = URL(string: "https://github.com/EJ6612/Project-iRockgel")!
 
     static let privacyPolicyURL =
         URL(string: "https://github.com/EJ6612/Project-iRockgel/blob/main/PrivacyPolicy.md")!
 
-    /// SRS 6.3.2: the name shown under the app icon.
+    /// SRS R2.6b: the name shown under the app icon.
     static var name: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
             ?? "Project Rockgel"
     }
 
-    /// SRS 6.3.3: e.g. "1.0". Set as the Version in the app target's settings,
+    /// SRS R2.6c: e.g. "1.0". Set as the Version in the app target's settings,
     /// so it never needs updating here.
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String

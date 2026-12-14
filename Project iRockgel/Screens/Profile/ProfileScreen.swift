@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The Profile section (SRS 6): the couple's details, the app theme, the
+/// The Profile section (SRS R2.5–R2.7): the couple's details, the app theme, the
 /// About section and the diagnostics email.
 struct ProfileScreen: View {
     // Read straight from saved settings, so this screen updates as soon as
@@ -28,7 +28,7 @@ struct ProfileScreen: View {
     var body: some View {
         NavigationStack {
             List {
-                // SRS 6.1: the couple's basic information. Tapping it opens
+                // SRS R2.5: the couple's basic information. Tapping it opens
                 // the editor.
                 Section("Your Wedding") {
                     Button {
@@ -39,7 +39,7 @@ struct ProfileScreen: View {
                     .accessibilityHint("Edit your names and wedding date")
                 }
 
-                // SRS 6.2.1: the app theme. The choice is saved and applied
+                // SRS R2.5d: the app theme. The choice is saved and applied
                 // straight away.
                 Section("Appearance") {
                     Picker("Theme", selection: $themeMode) {
@@ -50,13 +50,13 @@ struct ProfileScreen: View {
                     .pickerStyle(.segmented)
                 }
 
-                // SRS 6.3: About.
+                // SRS R2.6: About.
                 Section("About") {
-                    LabeledContent("App Name", value: AppInfo.name)            // 6.3.2
-                    LabeledContent("Version", value: AppInfo.version)          // 6.3.3
-                    LabeledContent("Developer", value: AppInfo.developerName)  // 6.3.1
+                    LabeledContent("App Name", value: AppInfo.name)            // SRS R2.6b
+                    LabeledContent("Version", value: AppInfo.version)          // SRS R2.6c
+                    LabeledContent("Developer", value: AppInfo.developerName)  // SRS R2.6a
 
-                    // 6.3.4: the repository, opened in Safari.
+                    // SRS R2.6d: the repository, opened in Safari.
                     ExternalLinkRow(
                         title: "Source Code",
                         subtitle: "View the project on GitHub",
@@ -67,7 +67,7 @@ struct ProfileScreen: View {
                         destination: AppInfo.privacyPolicyURL
                     )
 
-                    // 6.3.5: the list of libraries, a screen inside the app.
+                    // SRS R2.6e: the list of libraries, a screen inside the app.
                     NavigationLink {
                         OpenSourceLibrariesScreen()
                     } label: {
@@ -78,7 +78,7 @@ struct ProfileScreen: View {
                     }
                 }
 
-                // SRS 8.2.2.1: the troubleshooting email.
+                // SRS R14.7: the troubleshooting email.
                 Section("Support") {
                     NavigationLink {
                         DiagnosticsScreen()
@@ -136,7 +136,7 @@ private struct WeddingInfoRow: View {
                 .foregroundStyle(.tint)
         }
         .padding(.vertical, 4)
-        // Read as one item by VoiceOver (SRS 8.4.1).
+        // Read as one item by VoiceOver (SRS R15.3).
         .accessibilityElement(children: .combine)
     }
 }

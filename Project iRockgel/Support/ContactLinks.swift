@@ -6,7 +6,7 @@
 import Foundation
 
 /// Links that hand off to other apps to contact or find a vendor
-/// (SRS 3.1.3.1.3 to 3.1.3.1.5): Phone, Messages, Mail and Maps.
+/// (SRS R6.2c to R6.2e): Phone, Messages, Mail and Maps.
 ///
 /// None of these send anything by themselves. The Phone app asks before
 /// calling, and the user sends messages and emails from those apps.

@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// A vendor's details while they are being edited (SRS 3.2.4). Nothing is
+/// A vendor's details while they are being edited (SRS R6.3). Nothing is
 /// saved to the vendor until `apply(to:checklists:events:)`.
 struct VendorDraft: Equatable {
     var name = ""
@@ -15,9 +15,9 @@ struct VendorDraft: Equatable {
     var email = ""
     var address = ""
     var notes = ""
-    /// The `id`s of the checklists to link (SRS 3.2.4.7).
+    /// The `id`s of the checklists to link (SRS R6.3f).
     var linkedChecklistIDs: Set<UUID> = []
-    /// The `id`s of the schedule events to link (SRS 3.2.4.7).
+    /// The `id`s of the schedule events to link (SRS R6.3f).
     var linkedEventIDs: Set<UUID> = []
 
     init() {}
@@ -34,7 +34,7 @@ struct VendorDraft: Equatable {
         linkedEventIDs = Set(vendor.events.map(\.id))
     }
 
-    /// A vendor needs a name (SRS 3.2.4.1).
+    /// A vendor needs a name (SRS R6.3a).
     var isValid: Bool {
         !name.trimmed.isEmpty
     }
@@ -62,7 +62,8 @@ struct VendorDraft: Equatable {
         vendor.name = name.trimmed
         vendor.emoji = emoji
         vendor.phone = phone.trimmed
-        vendor.isTextable = isTextable
+        // SRS R6.2d: only a phone number can receive texts.
+        vendor.isTextable = isTextable && !phone.trimmed.isEmpty
         vendor.email = email.trimmed
         vendor.address = address.trimmed
         vendor.notes = notes.trimmed

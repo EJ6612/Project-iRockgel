@@ -31,6 +31,42 @@ struct EmojiField: View {
     }
 }
 
+/// An emoji picker: a grid of emoji to choose from with one tap. The
+/// chosen one is ticked. Pair it with `EmojiField` for any other emoji.
+struct EmojiPickerGrid: View {
+    let suggestions: [String]
+    @Binding var emoji: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 6)], spacing: 6) {
+            ForEach(suggestions, id: \.self) { choice in
+                let isSelected = choice == emoji
+                Button {
+                    emoji = choice
+                } label: {
+                    Text(choice)
+                        .font(.title2)
+                        .frame(width: 44, height: 44)
+                        .background(
+                            isSelected ? Color.accentColor.opacity(0.25) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8)
+                        )
+                        .overlay {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .strokeBorder(.tint, lineWidth: 2)
+                            }
+                        }
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(choice)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
 #Preview {
     @Previewable @State var emoji = "📌"
     Form {

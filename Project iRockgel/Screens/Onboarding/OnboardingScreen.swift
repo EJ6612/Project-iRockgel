@@ -11,20 +11,20 @@ private enum OnboardingStep: Hashable {
     case notifications
 }
 
-/// The setup form shown the first time the app opens (SRS 5.1).
+/// The setup form shown the first time the app opens (SRS R2.1).
 ///
 /// Three pages, as on Android:
 /// 1. Welcome.
 /// 2. The couple's details: both names and the wedding date, all required
-///    (SRS 5.2).
-/// 3. Asking for notification access, used for event reminders (SRS 1.3.1).
+///    (SRS R2.1).
+/// 3. Asking for notification access, used for event reminders (SRS R9.1).
 ///    Skipped when the user has already answered the system's question.
 ///
 /// Nothing is saved until the end. Saving a complete profile is what ends
-/// onboarding: `RootView` then shows the full app (SRS testing b.f).
+/// onboarding: `RootView` then shows the full app (test T-R2).
 ///
-/// TODO: SRS 5.3 / 7.2, a "Restore from Backup" option on the Welcome page,
-/// once backup and restore (SRS 7) is built.
+/// TODO: SRS R2.2 and R10, a "Restore from Backup" option on the Welcome page,
+/// once backup and restore (SRS R10) is built.
 struct OnboardingScreen: View {
     @State private var path: [OnboardingStep] = []
     @State private var profile = UserProfile.loadSaved()
@@ -92,7 +92,7 @@ private struct WelcomePage: View {
     }
 }
 
-/// Page 2: the couple's details (SRS 5.2), with the same fields as
+/// Page 2: the couple's details (SRS R2.1), with the same fields as
 /// Edit Profile.
 private struct DetailsPage: View {
     @Binding var profile: UserProfile
@@ -125,7 +125,7 @@ private struct DetailsPage: View {
     }
 }
 
-/// Page 3: asking for notification access (SRS 1.3.1).
+/// Page 3: asking for notification access (SRS R9.1).
 private struct NotificationsPage: View {
     let onAllow: () -> Void
     let onSkip: () -> Void

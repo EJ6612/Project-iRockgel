@@ -7,8 +7,10 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// The sheet listing the event categories (SRS 2.4): tap one to edit it,
-/// + to add one, or swipe to delete. "Other" can be edited but not deleted.
+/// The floating categories panel (SRS R5.1): a back button at the top
+/// left and a scrollable list of the categories. Tap one to edit it, + to
+/// add one, or swipe to delete. "Other" can be edited but not deleted
+/// (SRS R5.4).
 struct CategoriesScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -45,12 +47,16 @@ struct CategoriesScreen: View {
             .navigationTitle("Categories")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
+                // SRS R5.1: a back button at the top left.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
                         dismiss()
+                    } label: {
+                        Label("Back", systemImage: "chevron.backward")
+                            .labelStyle(.titleAndIcon)
                     }
                 }
-                // SRS 2.4.2: add a category.
+                // SRS R5.2: add a category.
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add Category", systemImage: "plus") {
                         isAdding = true
@@ -76,6 +82,9 @@ struct CategoriesScreen: View {
                 Text(CategoryStore.deleteMessage(for: category))
             }
         }
+        // Floats over the schedule, which shows above it at medium height.
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 
@@ -93,7 +102,7 @@ struct CategoryBadge: View {
     }
 }
 
-/// The sheet for adding or editing a category (SRS 2.4.1): its name, emoji
+/// The sheet for adding or editing a category (SRS R5.2): its name, emoji
 /// and colour.
 struct CategoryEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
@@ -141,19 +150,20 @@ struct CategoryEditorScreen: View {
                     .listRowBackground(Color.clear)
                 }
 
-                // SRS 2.4.1.1: required.
+                // SRS R5.2a: required.
                 Section("Name") {
                     TextField("Name", text: $draft.name)
                         .focused($isNameFocused)
                         .textInputAutocapitalization(.words)
                 }
 
-                // SRS 2.4.1.3.
+                // SRS R5.2c: chosen from an emoji picker.
                 Section("Emoji") {
-                    EmojiField(placeholder: "Type any emoji", emoji: $draft.emoji)
+                    EmojiPickerGrid(suggestions: CategoryEmojis.suggestions, emoji: $draft.emoji)
+                    EmojiField(placeholder: "Or pick any emoji from the keyboard", emoji: $draft.emoji)
                 }
 
-                // SRS 2.4.1.2.
+                // SRS R5.2b.
                 Section("Colour") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 12)], spacing: 12) {
                         ForEach(CategoryColors.choices) { choice in
@@ -180,7 +190,7 @@ struct CategoryEditorScreen: View {
                     .padding(.vertical, 4)
                 }
 
-                // SRS 2.4.3: any category but "Other" can be deleted.
+                // SRS R5.4: any category but "Other" can be deleted.
                 if let category, !category.isGone, !category.isOther {
                     Section {
                         Button("Delete Category", role: .destructive) {
@@ -227,6 +237,8 @@ struct CategoryEditorScreen: View {
         }
         draft.apply(to: target)
         try? modelContext.save()
+        // Its events' reminders show its emoji (SRS R9.2, R9.6).
+        EventReminders.updateAll(inCategory: target.id, in: modelContext)
         dismiss()
     }
 

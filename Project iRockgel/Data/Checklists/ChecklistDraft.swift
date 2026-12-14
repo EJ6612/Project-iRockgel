@@ -6,7 +6,7 @@
 import Foundation
 
 /// A checklist's title, date and links while they are being edited
-/// (SRS 4.2.4). Nothing is saved to the checklist until `apply(to:vendors:events:)`.
+/// (SRS R7.2). Nothing is saved to the checklist until `apply(to:vendors:events:)`.
 struct ChecklistDraft: Equatable {
     var title = ""
     /// The due day at midnight, or nil for no date.
@@ -15,9 +15,9 @@ struct ChecklistDraft: Equatable {
     /// The time of day when `hasTime` is on. Only its hour and minute count.
     var time = ChecklistDraft.defaultTime
     var remind = false
-    /// The `id`s of the vendors to link (SRS 4.2.4.5).
+    /// The `id`s of the vendors to link (SRS R7.2e).
     var linkedVendorIDs: Set<UUID> = []
-    /// The `id`s of the schedule events to link (SRS 1.4.1).
+    /// The `id`s of the schedule events to link (SRS R7.2e).
     var linkedEventIDs: Set<UUID> = []
 
     /// 9:00 AM today: where the time picker starts.
@@ -56,7 +56,7 @@ struct ChecklistDraft: Equatable {
             && lhs.linkedEventIDs == rhs.linkedEventIDs
     }
 
-    /// A checklist needs a title (SRS 4.2.4.1).
+    /// A checklist needs a title (SRS R7.2a).
     var isValid: Bool {
         !title.trimmed.isEmpty
     }

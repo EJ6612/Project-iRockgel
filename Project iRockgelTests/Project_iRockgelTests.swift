@@ -258,6 +258,20 @@ struct ChecklistTests {
         #expect(try countdown("2027-04-09") == "Due yesterday")
         #expect(try countdown("2027-04-07") == "3 days ago")
     }
+
+    @Test func reminderWithNoTimeIsAtTheStartOfTheDay() throws {
+        // SRS R7.2d and test T-R7 step 7: shown as 00:00 on that date.
+        let checklist = Checklist(title: "Pay vendors")
+        checklist.dueDayText = "2027-04-10"
+        #expect(ChecklistFormatting.reminderText(for: checklist) == nil)
+
+        checklist.remind = true
+        let midnight = try #require(DayText.date(from: "2027-04-10"))
+        #expect(checklist.dueDate == midnight)
+        #expect(ChecklistFormatting.reminderText(for: checklist) == ChecklistFormatting.reminderText(at: midnight))
+        let midnightText = midnight.formatted(date: .omitted, time: .shortened)
+        #expect(ChecklistFormatting.reminderText(for: checklist)?.hasSuffix(" at \(midnightText)") == true)
+    }
 }
 
 @MainActor
@@ -288,6 +302,20 @@ struct VendorTests {
         #expect(vendor.emoji == "📷")
         #expect(vendor.isTextable)
         #expect(VendorDraft(vendor: vendor).name == "Golden Hour")
+    }
+
+    @Test func onlyAPhoneNumberCanReceiveTexts() {
+        // SRS R6.2d: with the number removed, there is nothing to text.
+        let vendor = Vendor(name: "Florist")
+        var draft = VendorDraft(vendor: vendor)
+        draft.phone = "555-0107"
+        draft.isTextable = true
+        draft.apply(to: vendor, checklists: [], events: [])
+        #expect(vendor.isTextable)
+
+        draft.phone = "  "
+        draft.apply(to: vendor, checklists: [], events: [])
+        #expect(!vendor.isTextable)
     }
 
     @Test func nameIsRequired() {
@@ -335,7 +363,7 @@ struct VendorTests {
         vendor.checklists = [checklist]
         try context.save()
 
-        // SRS 1.4.1: the other item no longer shows the link.
+        // SRS R8.4: the other item no longer shows the link.
         VendorStore.delete(vendor, in: context)
         #expect(checklist.vendors.isEmpty)
     }

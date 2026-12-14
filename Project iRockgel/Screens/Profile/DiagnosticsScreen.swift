@@ -6,10 +6,10 @@
 import SwiftUI
 import UIKit
 
-/// Lets the user send a troubleshooting email (SRS 8.2.2.1).
+/// Lets the user send a troubleshooting email (SRS R14.7).
 ///
 /// The user can describe the problem and switch off any technical detail
-/// they don't want to share (SRS 8.2.1). The button only opens their email
+/// they don't want to share (SRS R14.7). The button only opens their email
 /// app with everything filled in; they can still edit it there, and nothing
 /// is sent unless they send it themselves.
 struct DiagnosticsScreen: View {

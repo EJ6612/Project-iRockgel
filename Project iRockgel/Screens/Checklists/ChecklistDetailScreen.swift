@@ -10,7 +10,7 @@ import SwiftUI
 /// One checklist's page: its date, countdown, progress and items.
 ///
 /// Items are managed right here, and each change is saved straight away
-/// (SRS 4.3): tap to tick or untick, add at the bottom, swipe to delete,
+/// (SRS R7.4): tap to tick or untick, add at the bottom, swipe to delete,
 /// drag or use an item's menu to reorder, and rename from the menu. The
 /// title and date are changed in the editor.
 ///
@@ -31,6 +31,9 @@ struct ChecklistDetailScreen: View {
 
     @State private var itemBeingRenamed: ChecklistItem?
     @State private var renameText = ""
+
+    /// On while the items show drag handles to reorder them (SRS R7.4e).
+    @State private var editMode: EditMode = .inactive
 
     var body: some View {
         // The sheet and alert sit outside the if/else, so the editor stays
@@ -88,14 +91,19 @@ struct ChecklistDetailScreen: View {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(dueText)
-                                // SRS 4.2.5.
+                                // SRS R7.3.
                                 Text(ChecklistFormatting.countdownText(dueDay: dueDay))
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            Image(systemName: checklist.remind ? "bell" : "calendar")
+                            Image(systemName: "calendar")
                         }
+                    }
+
+                    // SRS R7.2d: with no time, it shows as 00:00.
+                    if let reminderText = ChecklistFormatting.reminderText(for: checklist) {
+                        Label("Reminder: \(reminderText)", systemImage: "bell")
                     }
 
                     if !items.isEmpty {
@@ -104,7 +112,7 @@ struct ChecklistDetailScreen: View {
                 }
             }
 
-            Section("Items") {
+            Section {
                 ForEach(items) { item in
                     ChecklistItemRow(item: item) {
                         checklist.toggle(item)
@@ -120,7 +128,7 @@ struct ChecklistDetailScreen: View {
                     checklist.delete(offsets.map { items[$0] })
                 }
 
-                // SRS 4.3.1: add an item at the bottom. The field stays
+                // SRS R7.4a: add an item at the bottom. The field stays
                 // focused after adding, ready for the next one; Done on an
                 // empty field closes the keyboard.
                 TextField("New item", text: $newItemTitle)
@@ -136,9 +144,25 @@ struct ChecklistDetailScreen: View {
                         newItemTitle = ""
                         isNewItemFieldFocused = true
                     }
+            } header: {
+                HStack {
+                    Text("Items")
+                    Spacer()
+                    // SRS R7.4e: shows drag handles to reorder by dragging.
+                    // Long-pressing an item also lets it be dragged.
+                    if items.count > 1 || editMode.isEditing {
+                        Button(editMode.isEditing ? "Done" : "Reorder") {
+                            withAnimation {
+                                editMode = editMode.isEditing ? .inactive : .active
+                            }
+                        }
+                        .font(.subheadline)
+                        .textCase(nil)
+                    }
+                }
             }
 
-            // SRS 4.2.4.5. Tap one to open its page; links are changed in
+            // SRS R7.2e. Tap one to open its page; links are changed in
             // the editor.
             Section("Linked Vendors") {
                 if checklist.sortedVendors.isEmpty {
@@ -157,13 +181,14 @@ struct ChecklistDetailScreen: View {
                 }
             }
 
-            // SRS 4.2.4.4.
+            // SRS R7.2e.
             LinkedEventsSection(events: checklist.sortedEvents)
         }
+        .environment(\.editMode, $editMode)
     }
 
-    /// An item's long-press menu: rename (SRS 4.3.3), move (SRS 4.3.3.3) and
-    /// delete (SRS 4.3.2).
+    /// An item's long-press menu: rename (SRS R7.4b), move (SRS R7.4e) and
+    /// delete (SRS R7.4c).
     @ViewBuilder
     private func itemMenu(for item: ChecklistItem, in items: [ChecklistItem]) -> some View {
         Button("Rename", systemImage: "pencil") {
@@ -200,13 +225,13 @@ private struct ChecklistItemRow: View {
                     .font(.title3)
                     .foregroundStyle(item.isComplete ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
 
-                // SRS 4.3.4: the item as plain text.
+                // SRS R7.4a: the item as plain text.
                 Text(item.title)
                     .strikethrough(item.isComplete)
                     .foregroundStyle(item.isComplete ? .secondary : .primary)
             }
         }
-        // Read by VoiceOver as one item with its state (SRS 8.4.1).
+        // Read by VoiceOver as one item with its state (SRS R15.3).
         .accessibilityLabel(item.title)
         .accessibilityValue(item.isComplete ? "Complete" : "Incomplete")
         .accessibilityHint("Double-tap to mark as \(item.isComplete ? "incomplete" : "complete")")

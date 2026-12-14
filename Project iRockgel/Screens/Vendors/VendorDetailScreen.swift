@@ -6,7 +6,7 @@
 import SwiftData
 import SwiftUI
 
-/// The full vendor page (SRS 3.1.3.1.6, testing e.g): every detail, the
+/// The full vendor page (SRS R6.2f, test T-R6): every detail, the
 /// contact buttons and the linked checklists and events, each of which opens
 /// its page. Editing happens in the editor, opened with Edit.
 struct VendorDetailScreen: View {
@@ -79,7 +79,7 @@ struct VendorDetailScreen: View {
             Section("Contact") {
                 DetailRow(label: "Phone", value: vendor.phone)
                 if !vendor.phone.isEmpty {
-                    DetailRow(label: "Accepts Text Messages", value: vendor.isTextable ? "Yes" : "No")
+                    DetailRow(label: "Can Receive Texts", value: vendor.isTextable ? "Yes" : "No")
                 }
                 DetailRow(label: "Email", value: vendor.email)
                 DetailRow(label: "Address", value: vendor.address)
@@ -91,7 +91,7 @@ struct VendorDetailScreen: View {
                     .textSelection(.enabled)
             }
 
-            // SRS 3.2.4.7. Tap one to open its page.
+            // SRS R6.3f. Tap one to open its page.
             Section("Linked Checklists") {
                 if vendor.sortedChecklists.isEmpty {
                     Text("No linked checklists.")
@@ -108,7 +108,7 @@ struct VendorDetailScreen: View {
                 }
             }
 
-            // SRS 3.2.4.6.
+            // SRS R6.3f.
             LinkedEventsSection(events: vendor.sortedEvents)
         }
     }

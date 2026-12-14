@@ -18,7 +18,22 @@ enum ChecklistFormatting {
         return "\(dayText) at \(dueDate.formatted(date: .omitted, time: .shortened))"
     }
 
-    /// The countdown to the due day (SRS 4.2.5): "Due today", "Due tomorrow",
+    /// When the reminder goes off, e.g. "Sat, Apr 17, 2027 at 18:00". With
+    /// no time set it goes off at the start of the day, which is shown as
+    /// such: "Sat, Apr 10, 2027 at 00:00" (SRS R7.2d, test T-R7 step 7).
+    /// Nil if there is no reminder.
+    static func reminderText(for checklist: Checklist) -> String? {
+        guard checklist.remind, let dueDate = checklist.dueDate else { return nil }
+        return reminderText(at: dueDate)
+    }
+
+    /// "Sat, Apr 17, 2027 at 18:00", in the phone's time style.
+    static func reminderText(at date: Date) -> String {
+        let dayText = date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
+        return "\(dayText) at \(date.formatted(date: .omitted, time: .shortened))"
+    }
+
+    /// The countdown to the due day (SRS R7.3): "Due today", "Due tomorrow",
     /// "12 days left", "Due yesterday" or "3 days ago".
     static func countdownText(dueDay: Date, today: Date = .now) -> String {
         let calendar = Calendar.current

@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// An event's details while they are being edited (SRS 2.2.4). Nothing is
+/// An event's details while they are being edited (SRS R3.2). Nothing is
 /// saved to the event until `apply(to:categories:vendors:checklists:)`.
 struct EventDraft: Equatable {
     var title = ""
@@ -33,12 +33,19 @@ struct EventDraft: Equatable {
     var linkedVendorIDs: Set<UUID> = []
     var linkedChecklistIDs: Set<UUID> = []
 
-    /// A new event on `day`, from 9:00 to 10:00 AM.
-    init(day: Date, calendar: Calendar = .current) {
+    /// A new hour-long event on `day`, starting `startMinute` minutes after
+    /// midnight (9:00 AM if nil).
+    init(day: Date, startMinute: Int? = nil, calendar: Calendar = .current) {
         let dayStart = calendar.startOfDay(for: day)
-        let nineAM = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: dayStart) ?? dayStart
-        start = nineAM
-        end = calendar.date(byAdding: .hour, value: 1, to: nineAM) ?? nineAM
+        let minute = min(max(startMinute ?? 9 * 60, 0), DayLayout.minutesPerDay - 1)
+        let startTime = calendar.date(
+            bySettingHour: minute / 60,
+            minute: minute % 60,
+            second: 0,
+            of: dayStart
+        ) ?? dayStart
+        start = startTime
+        end = calendar.date(byAdding: .hour, value: 1, to: startTime) ?? startTime
     }
 
     init(event: Event) {
@@ -54,13 +61,24 @@ struct EventDraft: Equatable {
         linkedChecklistIDs = Set(event.checklists.map(\.id))
     }
 
-    /// An event needs a title (SRS 2.2.4.1), and can't end before it starts.
+    /// An event needs a title (SRS R3.2a), and must end after it starts
+    /// (SRS R3.2b).
     var isValid: Bool {
-        !title.trimmed.isEmpty && endIsValid
+        hasTitle && endIsValid
     }
 
+    var hasTitle: Bool {
+        !title.trimmed.isEmpty
+    }
+
+    /// SRS R3.2b: the end must be after the start.
     var endIsValid: Bool {
-        end >= start
+        end > start
+    }
+
+    /// Why the times can't be saved, or nil if they can.
+    var timeProblem: String? {
+        endIsValid ? nil : "The event must end after it starts."
     }
 
     var hasCustomReminder: Bool {
@@ -110,7 +128,7 @@ struct EventDraft: Equatable {
     ) {
         event.title = title.trimmed
         event.start = start
-        event.end = max(end, start)
+        event.end = end
         event.category = categories.first { $0.id == categoryID }
         event.reminderMinutesBefore = customReminderAt == nil ? reminderMinutesBefore : nil
         event.customReminderAt = customReminderAt
