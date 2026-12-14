@@ -245,13 +245,13 @@ struct DayLayoutTests {
         #expect(DaySchedule(day: day, events: [], checklists: []).firstMinute == nil)
     }
 
-    @Test func dragsMoveInFiveMinuteSteps() {
+    @Test func dragsMoveInFifteenMinuteSteps() {
         // SRS R4.7.
         #expect(DayLayout.steppedMinutes(0) == 0)
-        #expect(DayLayout.steppedMinutes(2.4) == 0)
-        #expect(DayLayout.steppedMinutes(2.6) == 5)
+        #expect(DayLayout.steppedMinutes(7.4) == 0)
+        #expect(DayLayout.steppedMinutes(7.6) == 15)
         #expect(DayLayout.steppedMinutes(-29) == -30)
-        #expect(DayLayout.steppedMinutes(-31.9) == -30)
+        #expect(DayLayout.steppedMinutes(-37) == -30)
         #expect(DayLayout.steppedMinutes(13) == 15)
     }
 

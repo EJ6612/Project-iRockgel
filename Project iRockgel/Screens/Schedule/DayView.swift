@@ -211,7 +211,7 @@ struct DayView: View {
 
 /// An event in the grid, filled with its category's colour, showing its
 /// emoji, title and "start – end" (SRS R4.6). Tap to open it; long press
-/// and drag to move it in 5-minute steps, keeping its length (SRS R4.7).
+/// and drag to move it in 15-minute steps, keeping its length (SRS R4.7).
 private struct EventBlock: View {
     let event: Event
     let style: CategoryStyle
@@ -289,10 +289,10 @@ private struct EventBlock: View {
         )
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, onOpen)
-        .accessibilityAction(named: "Move 5 minutes earlier") {
+        .accessibilityAction(named: "Move \(Self.snapMinutes) minutes earlier") {
             onMove(-Self.snapMinutes)
         }
-        .accessibilityAction(named: "Move 5 minutes later") {
+        .accessibilityAction(named: "Move \(Self.snapMinutes) minutes later") {
             onMove(Self.snapMinutes)
         }
     }

@@ -24,8 +24,8 @@ enum DayLayout {
     /// the full width, as SRS Table 4.5 expects.
     static let minimumBlockMinutes = 15
 
-    /// SRS R4.7: dragging an event moves it in steps of this many minutes.
-    static let dragStepMinutes = 5
+    /// Dragging an event moves it in steps of this many minutes (SRS R4.7).
+    static let dragStepMinutes = 15
 
     /// A drag of `minutes` (any fraction), to the nearest whole step.
     static func steppedMinutes(_ minutes: Double) -> Int {
