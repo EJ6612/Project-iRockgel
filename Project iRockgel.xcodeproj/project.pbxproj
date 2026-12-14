@@ -29,9 +29,22 @@
 		4D683D4130C72145007C8F5F /* Project iRockgelUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Project iRockgelUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		4D683D5130C72146007C8F5F /* Exceptions for "Project iRockgel" folder in "Project iRockgel" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 4D683D2730C72143007C8F5F /* Project iRockgel */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		4D683D2A30C72143007C8F5F /* Project iRockgel */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4D683D5130C72146007C8F5F /* Exceptions for "Project iRockgel" folder in "Project iRockgel" target */,
+			);
 			path = "Project iRockgel";
 			sourceTree = "<group>";
 		};
@@ -400,6 +413,7 @@
 				DEVELOPMENT_TEAM = Q2FFG65KRH;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Project iRockgel/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Project Rockgel";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -439,6 +453,7 @@
 				DEVELOPMENT_TEAM = Q2FFG65KRH;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Project iRockgel/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Project Rockgel";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

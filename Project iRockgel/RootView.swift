@@ -13,6 +13,8 @@ import SwiftData
 /// matches the Android app: anyone who already has a complete profile skips
 /// onboarding.
 struct RootView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(StorageKeys.partnerOneName) private var partnerOneName = ""
     @AppStorage(StorageKeys.partnerTwoName) private var partnerTwoName = ""
     @AppStorage(StorageKeys.weddingDate) private var weddingDateText = ""
@@ -36,6 +38,16 @@ struct RootView: View {
             }
         }
         .animation(.default, value: hasCompleteProfile)
+        // An automatic backup that is due is made when the app opens or
+        // comes back to the front (SRS R10.6), as iOS runs background work
+        // only now and then.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active, hasCompleteProfile else { return }
+            Task {
+                await AutoBackup.runIfDue(in: modelContext)
+                BackgroundWork.scheduleNext()
+            }
+        }
     }
 }
 

@@ -169,6 +169,12 @@ enum CategorySeeder {
 
         try? context.save()
     }
+
+    /// Notes that the ready-made categories were added, e.g. after a
+    /// restore replaced them, so the next launch doesn't add them again.
+    static func markStartersAdded(defaults: UserDefaults = .standard) {
+        defaults.set(true, forKey: startersAddedKey)
+    }
 }
 
 /// Deleting categories.

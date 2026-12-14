@@ -23,21 +23,33 @@ private enum OnboardingStep: Hashable {
 /// Nothing is saved until the end. Saving a complete profile is what ends
 /// onboarding: `RootView` then shows the full app (test T-R2).
 ///
-/// TODO: SRS R2.2 and R10, a "Restore from Backup" option on the Welcome page,
-/// once backup and restore (SRS R10) is built.
+/// Instead of filling in the form, the Welcome page can restore a backup
+/// (SRS R2.2, R10.2). The plan is restored straight away, and the backup's
+/// names and wedding date fill in the form for the user to check.
 struct OnboardingScreen: View {
+    @Environment(\.modelContext) private var modelContext
     @State private var path: [OnboardingStep] = []
     @State private var profile = UserProfile.loadSaved()
+    @State private var restorer = BackupRestorer()
+    @State private var restoredMessage: String?
 
     var body: some View {
         NavigationStack(path: $path) {
-            WelcomePage {
-                path.append(.details)
+            WelcomePage(
+                onGetStarted: { path.append(.details) },
+                onRestore: { restorer.pickFile() }
+            )
+            .disabled(restorer.isWorking)
+            .overlay {
+                if restorer.isWorking {
+                    ProgressView()
+                        .controlSize(.large)
+                }
             }
             .navigationDestination(for: OnboardingStep.self) { step in
                 switch step {
                 case .details:
-                    DetailsPage(profile: $profile) {
+                    DetailsPage(profile: $profile, notice: restoredMessage) {
                         Task { await continueFromDetails() }
                     }
                 case .notifications:
@@ -50,6 +62,19 @@ struct OnboardingScreen: View {
                         },
                         onSkip: finish
                     )
+                }
+            }
+        }
+        .backupRestorer(restorer)
+        .onAppear {
+            restorer.onDecoded = { data in
+                try BackupContents.restore(data, into: modelContext, restoreProfile: false)
+                if let restored = BackupContents.profile(of: data) {
+                    profile = restored
+                }
+                restoredMessage = "Your backup was restored. Check your details, then continue."
+                if path.last != .details {
+                    path = [.details]
                 }
             }
         }
@@ -76,9 +101,11 @@ struct OnboardingScreen: View {
 
 // MARK: - Pages
 
-/// Page 1: what the app is for.
+/// Page 1: what the app is for, and restoring a backup instead of setting
+/// up (SRS R2.2).
 private struct WelcomePage: View {
     let onGetStarted: () -> Void
+    let onRestore: () -> Void
 
     var body: some View {
         OnboardingPage(
@@ -86,7 +113,12 @@ private struct WelcomePage: View {
             title: "Welcome to \(AppInfo.name)",
             message: "Plan your wedding in one place: your schedule, vendors and checklists. Everything stays on this iPhone."
         ) {
-            WideProminentButton("Get Started", action: onGetStarted)
+            VStack(spacing: 8) {
+                WideProminentButton("Get Started", action: onGetStarted)
+
+                Button("Restore from a Backup", action: onRestore)
+                    .controlSize(.large)
+            }
         }
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -96,11 +128,16 @@ private struct WelcomePage: View {
 /// Edit Profile.
 private struct DetailsPage: View {
     @Binding var profile: UserProfile
+    /// Shown at the top, e.g. after a backup was restored.
+    var notice: String?
     let onContinue: () -> Void
 
     var body: some View {
         Form {
             Section {
+                if let notice {
+                    Label(notice, systemImage: "checkmark.circle")
+                }
                 Text("You can change these later on the Profile tab.")
                     .foregroundStyle(.secondary)
             }

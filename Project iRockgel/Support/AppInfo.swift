@@ -6,7 +6,8 @@
 import Foundation
 
 /// Details shown in the About section of the Profile tab (SRS R2.6).
-enum AppInfo {
+/// Usable from any thread: backups write the version in the background.
+nonisolated enum AppInfo {
     /// SRS R2.6a.
     static let developerName = "Elijah Dodge"
 

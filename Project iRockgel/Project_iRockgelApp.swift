@@ -22,5 +22,9 @@ struct Project_iRockgelApp: App {
                 .appTheme(themeMode)
         }
         .modelContainer(AppModelContainer.shared)
+        // Automatic backups while the app is closed (SRS R10.6).
+        .backgroundTask(.appRefresh(BackgroundWork.refreshIdentifier)) {
+            await BackgroundWork.runRefresh()
+        }
     }
 }

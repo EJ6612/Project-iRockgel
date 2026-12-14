@@ -14,7 +14,8 @@ enum AppModelContainer {
         ChecklistItem.self,
         Vendor.self,
         Event.self,
-        EventCategory.self
+        EventCategory.self,
+        WeddingColour.self
     ])
 
     static let shared: ModelContainer = {

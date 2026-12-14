@@ -5,8 +5,8 @@
 
 import SwiftUI
 
-/// The Profile section (SRS R2.5–R2.7): the couple's details, the app theme, the
-/// About section and the diagnostics email.
+/// The Profile section (SRS R2.5–R2.7): the couple's details, the app theme,
+/// Backup & Restore, the About section and the diagnostics email.
 struct ProfileScreen: View {
     // Read straight from saved settings, so this screen updates as soon as
     // the Edit Profile screen saves.
@@ -48,6 +48,22 @@ struct ProfileScreen: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                }
+
+                // SRS R2.7: Backup & Restore (SRS R10).
+                Section("Your Data") {
+                    NavigationLink {
+                        BackupScreen()
+                    } label: {
+                        Label {
+                            SubtitledText(
+                                title: "Backup & Restore",
+                                subtitle: "Save everything to a file, or restore one"
+                            )
+                        } icon: {
+                            Image(systemName: "externaldrive")
+                        }
+                    }
                 }
 
                 // SRS R2.6: About.
