@@ -5,9 +5,8 @@
 
 import Foundation
 
-/// Works out where things go in the day view (SRS 2.3.2): which events
-/// cover the whole day, and which column each other event or timed
-/// checklist reminder sits in.
+/// Works out where things go in the day view (SRS R4): which events cover
+/// the whole day, and which column each other event sits in.
 ///
 /// Positions are in minutes from midnight (0 to 1440), by the clock, so a
 /// 3:00 PM event sits at 3:00 PM even on a day the clocks change. The screen
@@ -19,7 +18,19 @@ enum DayLayout {
     /// Blocks are never drawn shorter than this, so short events stay
     /// readable. The same minimum is used when deciding what overlaps, so a
     /// short block never covers the one after it.
-    static let minimumBlockMinutes = 30
+    ///
+    /// 15 minutes, so a 15-minute event followed straight away by another
+    /// (First dance, then Reception party, in the demo wedding) still has
+    /// the full width, as SRS Table 4.5 expects.
+    static let minimumBlockMinutes = 15
+
+    /// SRS R4.7: dragging an event moves it in steps of this many minutes.
+    static let dragStepMinutes = 5
+
+    /// A drag of `minutes` (any fraction), to the nearest whole step.
+    static func steppedMinutes(_ minutes: Double) -> Int {
+        Int((minutes / Double(dragStepMinutes)).rounded()) * dragStepMinutes
+    }
 
     /// Where something falls on one day.
     enum DayPart: Equatable {
@@ -149,17 +160,16 @@ enum DayLayout {
     }
 }
 
-/// Something in a day's time grid: an event, or a checklist due at a time.
-enum ScheduleItem: Identifiable {
-    case event(Event)
-    case checklist(Checklist)
+/// A checklist due at a time (SRS R4.12), drawn as a marker across the
+/// time grid at that time. Markers don't take a column, so they never
+/// narrow the events (SRS Table 4.5: Dinner keeps the full width with
+/// "Hand to the DJ" at 18:00).
+struct ChecklistMarker: Identifiable {
+    let checklist: Checklist
+    /// Minutes from midnight.
+    let minute: Int
 
-    var id: String {
-        switch self {
-        case let .event(event): "event-\(event.id.uuidString)"
-        case let .checklist(checklist): "checklist-\(checklist.id.uuidString)"
-        }
-    }
+    var id: UUID { checklist.id }
 }
 
 /// Everything the day view shows for one day.
@@ -168,19 +178,21 @@ struct DaySchedule {
     var allDayEvents: [Event] = []
     /// Checklists due this day with no time, shown as bars above the grid.
     var untimedChecklists: [Checklist] = []
-    /// Everything else, placed in the time grid.
-    var placements: [DayLayout.Placement<ScheduleItem>] = []
+    /// The other events, placed in the time grid.
+    var placements: [DayLayout.Placement<Event>] = []
+    /// Checklists due this day at a time, earliest first.
+    var checklistMarkers: [ChecklistMarker] = []
 
-    /// The day's events, and the reminded checklists due that day, laid out.
+    /// The day's events, and the checklists due that day, laid out.
     init(day: Date, events: [Event], checklists: [Checklist], calendar: Calendar = .current) {
-        var segments: [DayLayout.Segment<ScheduleItem>] = []
+        var segments: [DayLayout.Segment<Event>] = []
 
         for event in events {
             switch DayLayout.part(start: event.start, end: event.end, on: day, calendar: calendar) {
             case .allDay:
                 allDayEvents.append(event)
             case let .minutes(start, end):
-                segments.append(.init(item: .event(event), startMinute: start, endMinute: end))
+                segments.append(.init(item: event, startMinute: start, endMinute: end))
             case nil:
                 break
             }
@@ -189,7 +201,7 @@ struct DaySchedule {
         for checklist in checklists {
             guard let dueDay = checklist.dueDay, calendar.isDate(dueDay, inSameDayAs: day) else { continue }
             if let minutes = checklist.dueTimeMinutes {
-                segments.append(.init(item: .checklist(checklist), startMinute: minutes, endMinute: minutes))
+                checklistMarkers.append(ChecklistMarker(checklist: checklist, minute: minutes))
             } else {
                 untimedChecklists.append(checklist)
             }
@@ -197,11 +209,17 @@ struct DaySchedule {
 
         allDayEvents = allDayEvents.sortedByStart
         untimedChecklists = untimedChecklists.sortedByTitle
+        checklistMarkers.sort { first, second in
+            if first.minute != second.minute {
+                return first.minute < second.minute
+            }
+            return first.checklist.title.localizedStandardCompare(second.checklist.title) == .orderedAscending
+        }
         placements = DayLayout.assignColumns(segments)
     }
 
     /// The first minute anything starts in the time grid, if anything does.
     var firstMinute: Int? {
-        placements.map(\.startMinute).min()
+        (placements.map(\.startMinute) + checklistMarkers.map(\.minute)).min()
     }
 }

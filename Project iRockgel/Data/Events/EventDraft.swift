@@ -54,13 +54,24 @@ struct EventDraft: Equatable {
         linkedChecklistIDs = Set(event.checklists.map(\.id))
     }
 
-    /// An event needs a title (SRS 2.2.4.1), and can't end before it starts.
+    /// An event needs a title (SRS R3.2a), and must end after it starts
+    /// (SRS R3.2b).
     var isValid: Bool {
-        !title.trimmed.isEmpty && endIsValid
+        hasTitle && endIsValid
     }
 
+    var hasTitle: Bool {
+        !title.trimmed.isEmpty
+    }
+
+    /// SRS R3.2b: the end must be after the start.
     var endIsValid: Bool {
-        end >= start
+        end > start
+    }
+
+    /// Why the times can't be saved, or nil if they can.
+    var timeProblem: String? {
+        endIsValid ? nil : "The event must end after it starts."
     }
 
     var hasCustomReminder: Bool {
@@ -110,7 +121,7 @@ struct EventDraft: Equatable {
     ) {
         event.title = title.trimmed
         event.start = start
-        event.end = max(end, start)
+        event.end = end
         event.category = categories.first { $0.id == categoryID }
         event.reminderMinutesBefore = customReminderAt == nil ? reminderMinutesBefore : nil
         event.customReminderAt = customReminderAt

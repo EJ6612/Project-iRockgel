@@ -43,10 +43,22 @@ enum ScheduleFormatting {
         }
     }
 
-    /// "9 AM", "12 PM": the time grid's hour labels.
+    /// The time grid's markers (SRS R4.1): a time of day in minutes from
+    /// midnight, in the phone's style, e.g. "00:00" and "23:59", or
+    /// "12:00 AM" and "11:59 PM".
+    static func timeText(minute: Int, calendar: Calendar = .current) -> String {
+        let date = calendar.date(
+            bySettingHour: minute / 60,
+            minute: minute % 60,
+            second: 0,
+            of: calendar.startOfDay(for: .now)
+        ) ?? .now
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+
+    /// The marker for the start of `hour`, e.g. "09:00".
     static func hourText(_ hour: Int, calendar: Calendar = .current) -> String {
-        let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now
-        return date.formatted(.dateTime.hour())
+        timeText(minute: hour * 60, calendar: calendar)
     }
 }
 

@@ -8,13 +8,13 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// The Schedule section: one day at a time of the couple's events and
-/// timed checklist reminders (SRS 2.1, 2.3).
+/// The Schedule section (SRS R4): one day at a time of the couple's events
+/// and the checklists due that day.
 ///
-/// The title counts down to the wedding. Arrows, a swipe or the date picker
-/// change the day; the toolbar jumps to today or the wedding day, filters
-/// by category and manages categories. Long-press an event and drag it to
-/// move it (SRS 2.3.2.2).
+/// A strip at the top counts down to the wedding on the left and has, from
+/// right to left, the Categories, Filter, Go to wedding day and Go to today
+/// buttons (SRS R4.3). Arrows, a swipe or the date picker change the day
+/// (SRS R4.2). Long-press an event and drag it to move it (SRS R4.7).
 struct ScheduleScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -30,7 +30,7 @@ struct ScheduleScreen: View {
     /// Which way the last day change went, for the slide animation.
     @State private var isMovingForward = true
 
-    /// SRS 2.3.1: categories hidden by the filter, by `id`.
+    /// SRS R4.4: categories hidden by the filter, by `id`.
     @State private var hiddenCategoryIDs: Set<String> = []
     @State private var showsChecklistReminders = true
     /// True while an event is held to move it, when swipes don't change day.
@@ -54,8 +54,9 @@ struct ScheduleScreen: View {
     /// The day's layout, with the filter applied.
     private var schedule: DaySchedule {
         let shownEvents = events.filter { !$0.isGone && !hiddenCategoryIDs.contains($0.categoryID) }
+        // SRS R4.12: every checklist with a date shows on that day.
         let shownChecklists = showsChecklistReminders
-            ? checklists.filter { !$0.isGone && $0.remind }
+            ? checklists.filter { !$0.isGone && $0.dueDayText != nil }
             : []
         return DaySchedule(day: day, events: shownEvents, checklists: shownChecklists)
     }
@@ -63,6 +64,8 @@ struct ScheduleScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
+                controlStrip
+
                 DateHeader(
                     day: day,
                     today: today,
@@ -106,9 +109,11 @@ struct ScheduleScreen: View {
             .overlay(alignment: .bottomTrailing) {
                 addButton
             }
-            .navigationTitle(ScheduleFormatting.countdownTitle(weddingDay: weddingDay, today: today))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
+            // The strip above takes the navigation bar's place here. Pages
+            // opened from the schedule have their own bar, with a back
+            // button reading "Schedule".
+            .navigationTitle("Schedule")
+            .toolbar(.hidden, for: .navigationBar)
             .planningDestinations()
             .sheet(isPresented: $isAddingEvent) {
                 EventEditorScreen(event: nil, day: day)
@@ -140,34 +145,50 @@ struct ScheduleScreen: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarLeading) {
-            Button("Today", systemImage: "calendar.badge.clock") {
-                go(to: today)
-            }
-            .disabled(day == today)
+    /// SRS R4.3: the wedding countdown on the left, then mostly empty
+    /// space, then from right to left: Categories, Filter, Go to wedding
+    /// day, Go to today.
+    private var controlStrip: some View {
+        HStack(spacing: 4) {
+            Text(ScheduleFormatting.countdownTitle(weddingDay: weddingDay, today: today))
+                .font(.title3.bold())
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityAddTraits(.isHeader)
 
-            // Opens Edit Profile if no wedding date is set yet.
-            Button("Wedding Day", systemImage: "heart") {
-                if let weddingDay {
-                    go(to: weddingDay)
-                } else {
-                    isEditingProfile = true
+            Spacer(minLength: 8)
+
+            Group {
+                Button("Go to Today", systemImage: "calendar.badge.clock") {
+                    go(to: today)
+                }
+                .disabled(day == today)
+
+                // Opens Edit Profile if no wedding date is set yet.
+                Button("Go to Wedding Day", systemImage: "heart") {
+                    if let weddingDay {
+                        go(to: weddingDay)
+                    } else {
+                        isEditingProfile = true
+                    }
+                }
+
+                filterMenu
+
+                Button("Categories", systemImage: "tag") {
+                    isManagingCategories = true
                 }
             }
+            .labelStyle(.iconOnly)
+            .font(.title3)
+            .frame(minWidth: 44, minHeight: 44)
         }
-
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            filterMenu
-
-            Button("Categories", systemImage: "tag") {
-                isManagingCategories = true
-            }
-        }
+        .padding(.leading)
+        .padding(.trailing, 8)
+        .padding(.top, 4)
     }
 
-    /// SRS 2.3.1: show or hide each category and the checklist reminders.
+    /// SRS R4.4: show or hide each category and the checklist reminders.
     private var filterMenu: some View {
         Menu {
             Section("Categories") {
@@ -207,7 +228,7 @@ struct ScheduleScreen: View {
         .menuActionDismissBehavior(.disabled)
     }
 
-    /// SRS 2.2.1: add an event on the day shown.
+    /// SRS R4.5: add an event on the day shown.
     private var addButton: some View {
         Button {
             isAddingEvent = true
@@ -260,7 +281,7 @@ struct ScheduleScreen: View {
         today = newToday
     }
 
-    /// SRS 2.3.2.2: moves an event, keeping its length, and updates its
+    /// SRS R4.7: moves an event, keeping its length, and updates its
     /// reminder.
     private func move(_ event: Event, byMinutes minutes: Int) {
         guard minutes != 0, !event.isGone else { return }

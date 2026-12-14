@@ -71,13 +71,8 @@ struct DayLayoutTests {
     private func placement(
         _ title: String,
         in schedule: DaySchedule
-    ) throws -> DayLayout.Placement<ScheduleItem> {
-        try #require(schedule.placements.first { placement in
-            switch placement.item {
-            case let .event(event): event.title == title
-            case let .checklist(checklist): checklist.title == title
-            }
-        })
+    ) throws -> DayLayout.Placement<Event> {
+        try #require(schedule.placements.first { $0.item.title == title })
     }
 
     @Test func eventsOnOtherDaysAreNotShown() throws {
@@ -145,14 +140,25 @@ struct DayLayoutTests {
     }
 
     @Test func shortEventsAreTreatedAsTallerWhenCheckingOverlap() throws {
-        // a is only 10 minutes, but drawn 30 minutes tall, so it would
+        // a is only 5 minutes, but drawn 15 minutes tall, so it would
         // cover b if they shared a column.
         let schedule = DaySchedule(
             day: day,
-            events: [try event("a", "09:00", "09:10"), try event("b", "09:15", "10:00")],
+            events: [try event("a", "09:00", "09:05"), try event("b", "09:10", "10:00")],
             checklists: []
         )
         #expect(try placement("a", in: schedule).columnCount == 2)
+    }
+
+    @Test func fifteenMinuteEventFollowedStraightAwayKeepsTheFullWidth() throws {
+        // SRS Table 4.5: First dance (19:00–19:15), then Reception party.
+        let schedule = DaySchedule(
+            day: day,
+            events: [try event("dance", "19:00", "19:15"), try event("party", "19:15", "2027-04-18T00:30")],
+            checklists: []
+        )
+        #expect(try placement("dance", in: schedule).columnCount == 1)
+        #expect(try placement("party", in: schedule).columnCount == 1)
     }
 
     @Test func eventIntoNextDayIsCutAtMidnight() throws {
@@ -183,10 +189,19 @@ struct DayLayoutTests {
 
     @Test func checklistWithTimeIsPlacedAtThatTime() throws {
         let schedule = DaySchedule(day: day, events: [], checklists: [checklist("florist", minutes: 8 * 60 + 15)])
-        let placed = try placement("florist", in: schedule)
-        #expect(placed.startMinute == 8 * 60 + 15)
-        #expect(placed.columnCount == 1)
+        let marker = try #require(schedule.checklistMarkers.first)
+        #expect(marker.checklist.title == "florist")
+        #expect(marker.minute == 8 * 60 + 15)
+        #expect(schedule.placements.isEmpty)
         #expect(schedule.untimedChecklists.isEmpty)
+    }
+
+    @Test func checklistWithADateButNoReminderIsShown() {
+        // SRS R4.12: every checklist with a date shows on that day.
+        let quiet = checklist("quiet", minutes: 600)
+        quiet.remind = false
+        let schedule = DaySchedule(day: day, events: [], checklists: [quiet])
+        #expect(schedule.checklistMarkers.map(\.checklist.title) == ["quiet"])
     }
 
     @Test func checklistWithoutTimeStaysAboveTheGrid() {
@@ -194,20 +209,19 @@ struct DayLayoutTests {
         let schedule = DaySchedule(day: day, events: [], checklists: [untimed])
         #expect(schedule.untimedChecklists.map(\.title) == ["untimed"])
         #expect(schedule.placements.isEmpty)
+        #expect(schedule.checklistMarkers.isEmpty)
     }
 
-    @Test func checklistSharesColumnsWithOverlappingEvent() throws {
+    @Test func checklistDoesNotNarrowAnEventAtTheSameTime() throws {
+        // SRS Table 4.5: Dinner keeps the full width with Hand to the DJ
+        // due at 18:00.
         let schedule = DaySchedule(
             day: day,
-            events: [try event("ceremony", "08:00", "09:00")],
-            checklists: [checklist("florist", minutes: 8 * 60 + 15)]
+            events: [try event("dinner", "17:30", "19:00")],
+            checklists: [checklist("dj", minutes: 18 * 60)]
         )
-        let ceremony = try placement("ceremony", in: schedule)
-        let florist = try placement("florist", in: schedule)
-        #expect(ceremony.columnCount == 2)
-        #expect(ceremony.column == 0)
-        #expect(florist.columnCount == 2)
-        #expect(florist.column == 1)
+        #expect(try placement("dinner", in: schedule).columnCount == 1)
+        #expect(schedule.checklistMarkers.map(\.minute) == [18 * 60])
     }
 
     @Test func checklistsOnOtherDaysAreNotShown() {
@@ -218,6 +232,7 @@ struct DayLayoutTests {
         )
         #expect(schedule.placements.isEmpty)
         #expect(schedule.untimedChecklists.isEmpty)
+        #expect(schedule.checklistMarkers.isEmpty)
     }
 
     @Test func firstMinuteIsTheEarliestStart() throws {
@@ -228,6 +243,98 @@ struct DayLayoutTests {
         )
         #expect(schedule.firstMinute == 7 * 60 + 30)
         #expect(DaySchedule(day: day, events: [], checklists: []).firstMinute == nil)
+    }
+
+    @Test func dragsMoveInFiveMinuteSteps() {
+        // SRS R4.7.
+        #expect(DayLayout.steppedMinutes(0) == 0)
+        #expect(DayLayout.steppedMinutes(2.4) == 0)
+        #expect(DayLayout.steppedMinutes(2.6) == 5)
+        #expect(DayLayout.steppedMinutes(-29) == -30)
+        #expect(DayLayout.steppedMinutes(-31.9) == -30)
+        #expect(DayLayout.steppedMinutes(13) == 15)
+    }
+
+    /// The demo wedding's events and timed checklists (SRS Table 4.1 and
+    /// 4.4), for checking the day view against SRS Table 4.5.
+    private func demoWedding() throws -> (events: [Event], checklists: [Checklist]) {
+        let events = [
+            try event("E1", "2027-04-16T17:00", "2027-04-16T18:00"),
+            try event("E2", "2027-04-16T18:30", "2027-04-16T20:30"),
+            try event("E3", "2027-04-16T14:00", "2027-04-18T11:00"),
+            try event("E4", "09:00", "11:00"),
+            try event("E5", "10:00", "11:00"),
+            try event("E6", "15:00", "15:30"),
+            try event("E7", "15:45", "16:30"),
+            try event("E8", "15:30", "16:30"),
+            try event("E9", "17:30", "19:00"),
+            try event("E10", "19:00", "19:15"),
+            try event("E11", "19:15", "2027-04-18T00:30"),
+            try event("E12", "2027-04-18T00:30", "2027-04-18T01:30")
+        ]
+        let checklists = [
+            checklist("C1", day: "2027-04-16", minutes: 20 * 60),
+            checklist("C2", day: "2027-04-17", minutes: 18 * 60),
+            checklist("C3", day: "2027-04-10", minutes: nil)
+        ]
+        return (events, checklists)
+    }
+
+    @Test func demoWeddingMatchesTheExpectedDayViews() throws {
+        let demo = try demoWedding()
+        func schedule(_ dayText: String) throws -> DaySchedule {
+            DaySchedule(day: try #require(DayText.date(from: dayText)), events: demo.events, checklists: demo.checklists)
+        }
+        func columns(_ title: String, _ schedule: DaySchedule) throws -> Int {
+            try placement(title, in: schedule).columnCount
+        }
+
+        // Sat 10 Apr: C3 on the day, with no time.
+        let tenth = try schedule("2027-04-10")
+        #expect(tenth.untimedChecklists.map(\.title) == ["C3"])
+        #expect(tenth.placements.isEmpty)
+
+        // Fri 16 Apr: E3 from 14:00 to the end of the day; E1 and E2 each
+        // share the width with it in two columns. C1 at 20:00.
+        let friday = try schedule("2027-04-16")
+        let e3 = try placement("E3", in: friday)
+        #expect(e3.startMinute == 14 * 60)
+        #expect(e3.endMinute == DayLayout.minutesPerDay)
+        #expect(try columns("E1", friday) == 2)
+        #expect(try columns("E2", friday) == 2)
+        #expect(try columns("E3", friday) == 2)
+        #expect(friday.checklistMarkers.map(\.checklist.title) == ["C1"])
+        #expect(friday.checklistMarkers.map(\.minute) == [20 * 60])
+
+        // Sat 17 Apr: a sticky E3; E4 and E5 side by side; E6 full width;
+        // E7 and E8 side by side; E9 and E10 full width; E11 from 19:15 to
+        // the end of the day. C2 at 18:00.
+        let saturday = try schedule("2027-04-17")
+        #expect(saturday.allDayEvents.map(\.title) == ["E3"])
+        #expect(try columns("E4", saturday) == 2)
+        #expect(try columns("E5", saturday) == 2)
+        #expect(try columns("E6", saturday) == 1)
+        #expect(try columns("E7", saturday) == 2)
+        #expect(try columns("E8", saturday) == 2)
+        #expect(try columns("E9", saturday) == 1)
+        #expect(try columns("E10", saturday) == 1)
+        #expect(try columns("E11", saturday) == 1)
+        let e11 = try placement("E11", in: saturday)
+        #expect(e11.startMinute == 19 * 60 + 15)
+        #expect(e11.endMinute == DayLayout.minutesPerDay)
+        #expect(saturday.checklistMarkers.map(\.minute) == [18 * 60])
+
+        // Sun 18 Apr: E3 from 00:00 to 11:00; E11 (to 00:30) and E12
+        // (00:30–01:30) each share the width with E3 in two columns.
+        let sunday = try schedule("2027-04-18")
+        let sundayE3 = try placement("E3", in: sunday)
+        #expect(sundayE3.startMinute == 0)
+        #expect(sundayE3.endMinute == 11 * 60)
+        #expect(try columns("E3", sunday) == 2)
+        #expect(try columns("E11", sunday) == 2)
+        #expect(try columns("E12", sunday) == 2)
+        #expect(try placement("E11", in: sunday).endMinute == 30)
+        #expect(sunday.allDayEvents.isEmpty)
     }
 }
 
@@ -276,6 +383,26 @@ struct EventTests {
 
         draft.start = try at("2027-04-17T14:00")
         #expect(LocalDateTimeText.text(from: draft.end) == "2027-04-17T15:00")
+    }
+
+    @Test func draftEndMustBeAfterTheStart() throws {
+        // SRS R3.2b and test T-R3 step 5.
+        var draft = EventDraft(day: try #require(DayText.date(from: "2027-04-17")))
+        draft.title = "Toasts"
+        draft.start = try at("2027-04-17T19:15")
+        #expect(draft.isValid)
+        #expect(draft.timeProblem == nil)
+
+        draft.end = try at("2027-04-17T19:00")
+        #expect(!draft.endIsValid)
+        #expect(!draft.isValid)
+        #expect(draft.timeProblem != nil)
+
+        draft.end = draft.start
+        #expect(!draft.endIsValid)
+
+        draft.end = try at("2027-04-17T19:30")
+        #expect(draft.isValid)
     }
 
     @Test func draftNeedsATitle() throws {

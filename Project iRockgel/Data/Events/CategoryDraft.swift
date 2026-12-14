@@ -57,3 +57,13 @@ enum CategoryColors {
         Choice(name: "Blue Grey", argb: 0xFF90A4AE)
     ]
 }
+
+/// One-tap emoji for categories (SRS R5.2c): the starters' and other
+/// wedding events', the same as the Android app's, and a microphone. Any
+/// other emoji can be picked from the keyboard.
+enum CategoryEmojis {
+    static let suggestions = [
+        "💍", "📷", "🎈", "🍽️", "💃", "🚗", "🧹", "💐", "🎂", "🥂",
+        "🎵", "🎤", "💄", "👗", "🤵", "💒", "⛪", "🏨", "✈️", "📝", "⭐", "📌"
+    ]
+}

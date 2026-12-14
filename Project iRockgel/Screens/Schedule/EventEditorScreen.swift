@@ -30,6 +30,7 @@ struct EventEditorScreen: View {
     @State private var draft: EventDraft
 
     @State private var isShowingDeleteDialog = false
+    @State private var isShowingTimeProblem = false
     @State private var isManagingCategories = false
     @State private var notificationsAreOff = false
     @FocusState private var isTitleFocused: Bool
@@ -132,10 +133,17 @@ struct EventEditorScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .editorToolbar(
                 hasUnsavedChanges: hasUnsavedChanges,
-                canSave: draft.isValid,
+                // A bad end time doesn't disable Save: tapping it says
+                // what is wrong instead (SRS R3, test T-R3 step 5).
+                canSave: draft.hasTitle,
                 discardMessage: "Your changes to this event will not be saved.",
                 onSave: save
             )
+            .alert("Can't Save Event", isPresented: $isShowingTimeProblem) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(draft.timeProblem ?? "")
+            }
             .confirmationDialog(
                 "Delete this event?",
                 isPresented: $isShowingDeleteDialog,
@@ -169,22 +177,25 @@ struct EventEditorScreen: View {
         }
     }
 
-    /// SRS 2.2.4.2 and 2.2.4.3. The end can be on a later day
-    /// (SRS 2.3.2.5).
+    /// SRS R3.2b. The end can be on a later day (SRS R4.8), but must be
+    /// after the start. It isn't held back in the picker, so a wrong end
+    /// can be seen and is explained.
     private var timeSection: some View {
         Section {
             DatePicker("Starts", selection: $draft.start)
-            DatePicker("Ends", selection: $draft.end, in: draft.start...)
+            DatePicker("Ends", selection: $draft.end)
         } header: {
             Text("Time")
         } footer: {
-            if !draft.endIsValid {
-                Text("The event can't end before it starts.")
+            if let problem = draft.timeProblem {
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
             }
         }
     }
 
-    /// SRS 2.2.4.4.
+    /// SRS R3.2c and R3.3: any category, changed at any time. A new event
+    /// starts in "Other" (SRS R5.4).
     private var categorySection: some View {
         Section("Category") {
             Picker("Category", selection: $draft.categoryID) {
@@ -279,6 +290,12 @@ struct EventEditorScreen: View {
     }
 
     private func save() {
+        // SRS R3.2b: refused, with a message, and nothing is changed.
+        guard draft.endIsValid else {
+            isShowingTimeProblem = true
+            return
+        }
+
         let target: Event
         if let event {
             target = event
