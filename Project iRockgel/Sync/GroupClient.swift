@@ -23,16 +23,31 @@ final class GroupClient {
     /// 4 MiB, and base64 adds a third.
     nonisolated static let maxPartBytes = 2_000_000
 
+    nonisolated static let dayMillis: Int64 = 24 * 3_600_000
+    /// Tries to update the team cloud when it keeps changing meanwhile.
+    nonisolated static let cloudAttempts = 3
+    /// The server keeps a team cloud's 3 newest daily backups (cloudBackupsKept).
+    nonisolated static let cloudBackupsKept = 3
+    nonisolated static let wifiHelloLabel = Data("rockgel/wifi/hello/v1".utf8)
+    /// `handle`'s answer for a message that is only accepted from the group mailbox.
+    private nonisolated static let notOverWifi = -1
+
     private(set) var state: GroupState
     private let save: (GroupState) -> Void
     private let now: () -> Int64
     private let lock = AsyncLock()
+    /// The group envelopes of the last 30 days and the outbox ("The log").
+    let log: EnvelopeLog
 
     /// - Parameter save: stores the state; on iOS, in the Keychain.
-    init(_ initial: GroupState, save: @escaping (GroupState) -> Void, now: @escaping () -> Int64 = currentMillis) {
+    init(
+        _ initial: GroupState, save: @escaping (GroupState) -> Void, now: @escaping () -> Int64 = currentMillis,
+        log: EnvelopeLog = EnvelopeLog()
+    ) {
         state = initial
         self.save = save
         self.now = now
+        self.log = log
     }
 
     private var api: CloudAPI {
@@ -162,7 +177,7 @@ final class GroupClient {
     /// Approves the join request on an invite, after the inviter compared
     /// the code (SRS R11.2d). Gives the joiner's account (or a viewer's
     /// device key) its access, sends the sealed welcome, tells the group,
-    /// and sends the joiner a snapshot.
+    /// and updates the team cloud, from which the joiner loads the plan.
     ///
     /// Safe to repeat if it fails partway: every step is.
     ///
@@ -337,23 +352,39 @@ final class GroupClient {
             if !state.deviceAnnounced { try await announceDevice() }
             // The inbox first: it may hold a new group secret ("Removing a member").
             applied += try await fetchInbox(plan)
+            // The plan from the team cloud, after joining, signing in or a new epoch (SRS R11.7c).
+            if state.cloudToLoad { applied += try await loadCloud(plan) }
+            if state.rekeyFollowUp { try await followUpRekey() }
             // Approvals a dropped connection interrupted.
             for mine in state.myInvites where mine.member != nil {
                 try await finishApproval(mine, plan: plan)
             }
             await dropExpiredInvites()
             if state.role.canEdit {
-                sent = try await sendOwnChanges(plan)
+                // 1. The outbox: this phone's changes, and any it made for Wi-Fi sync.
+                sent = try queueOwnChanges(plan)
+                if try await sendWaiting(mineOnly: true) > 0 { markCloudPending() }
                 try await shareOwnName(plan)
             }
-            // Until the roster arrives in a snapshot, nothing on the group mailbox can be checked.
+            // 2–4. Until the roster arrives (from the team cloud), nothing on the group mailbox can be checked.
             if !state.roster.isEmpty { applied += try await fetchGroup(plan) }
+            // A cloud signed by a member this device has only just heard of, or a restore.
+            if state.cloudToLoad && !state.roster.isEmpty { applied += try await loadCloud(plan) }
+            // 5. What this phone received over Wi-Fi and the mailbox doesn't have yet (SRS R13.4c).
+            if state.role.canEdit, try await sendWaiting(mineOnly: false) > 0 { markCloudPending() }
             // A new phone takes the member's own name from the roster.
             if let name = state.member(state.myId)?.name { plan.fillMyName(name) }
+            // 7.
             if state.role == .partner && !state.roster.isEmpty {
                 try await checkServerMembers(plan)
                 try await removeLeavers(plan)
+                if now() - state.earlierCheckedAt >= Self.dayMillis { try await checkEarlierSecrets() }
             }
+            // 8. The team cloud, if this phone sent changes, or there is none yet.
+            if state.role.canEdit && !state.roster.isEmpty && (state.cloudPending || state.cloudVersion == 0) {
+                _ = try await updateCloud(plan)
+            }
+            log.prune(epoch: state.epoch, since: now() - EnvelopeLog.keepMillis)
         } catch let gone as GroupMailboxGone {
             // The group mailbox is gone or shut to this device: either the
             // group moved to a new secret, whose rekey is now in the inbox
@@ -396,7 +427,7 @@ final class GroupClient {
     /// Tells the team about this device, which signed in to an account that
     /// is already in it: a certificate from the member's identity key, a
     /// `device-add` on the group mailbox, and readers on the group mailbox
-    /// and the inbox. A snapshot then arrives in the inbox.
+    /// and the inbox. The plan and roster then come from the team cloud.
     private func announceDevice() async throws {
         let s = state
         let mailbox = try groupSecret.mailboxID
@@ -421,16 +452,21 @@ final class GroupClient {
         }
     }
 
-    private func sendOwnChanges(_ plan: PlanData) async throws -> Int {
+    /// Puts this phone's changes not yet sent into the outbox (`log`), as
+    /// envelopes: sent to the group mailbox at the next online sync, and
+    /// over Wi-Fi meanwhile.
+    ///
+    /// - Returns: how many changes.
+    private func queueOwnChanges(_ plan: PlanData) throws -> Int {
         let local = plan.localChanges(afterSeq: state.sentUpToSeq)
         let dateSent = state.weddingDateSent
         let date = local.weddingDate.flatMap { $0.stamp.wallMillis > dateSent ? $0 : nil }
         let parts = Self.chunk(local.changes)
         if parts.isEmpty, let date {
-            try await sendToGroup(.changes(ChangesPayload(changes: [], weddingDate: date)))
+            try queueToGroup(.changes(ChangesPayload(changes: [], weddingDate: date)))
         }
         for (index, part) in parts.enumerated() {
-            try await sendToGroup(.changes(ChangesPayload(changes: part, weddingDate: index == 0 ? date : nil)))
+            try queueToGroup(.changes(ChangesPayload(changes: part, weddingDate: index == 0 ? date : nil)))
         }
         mutate {
             $0.sentUpToSeq = max($0.sentUpToSeq, local.upToSeq)
@@ -452,15 +488,28 @@ final class GroupClient {
 
     private func fetchGroup(_ plan: PlanData) async throws -> Int {
         let secret = try groupSecret
+        let epoch = state.epoch
         let reader = try state.groupReader.map { try GroupCrypto.unb64($0, length: idBytes) }
         var applied = 0
+        var gapChecked = false
         while true {
             let after = state.groupAfter
             let page = try await groupCall { try await api.fetch(key: try key, mailbox: secret.mailboxID, after: after) }
+            if !gapChecked, let first = page.messages.first, after > 0, first.seq > after + 1 {
+                // Messages this device never fetched have expired (SRS R11.9b):
+                // the team cloud has what they changed.
+                gapChecked = true
+                mutate { $0.cloudToLoad = true }
+                applied += try await loadCloud(plan)
+            }
             for message in page.messages {
-                applied += try await handle(plan, body: message.body, viaInbox: false)
-                // A snapshot after a rekey could carry on into the next page:
-                // stop if the epoch moved.
+                // One that came over Wi-Fi first was applied then ("The log").
+                let logged = log.entry(EnvelopeLog.idOf(message.body))
+                if logged?.received != true {
+                    applied += max(0, try await handle(plan, body: message.body, viaInbox: false))
+                }
+                try log.add(message.body, epoch: epoch, at: now(), onMailbox: true)
+                // A rekey can't arrive here, but stop if the epoch moved.
                 if state.secret?.mailboxID != secret.mailboxID { return applied }
             }
             guard let last = page.messages.last?.seq else { break }
@@ -507,7 +556,7 @@ final class GroupClient {
     /// that the sender's role may not send, is dropped (SRS R11.6e).
     ///
     /// - Returns: how many items it changed.
-    private func handle(_ plan: PlanData, body: Data, viaInbox: Bool) async throws -> Int {
+    private func handle(_ plan: PlanData, body: Data, viaInbox: Bool, viaWifi: Bool = false) async throws -> Int {
         let s = state
         let opened: OpenedEnvelope
         if viaInbox {
@@ -538,6 +587,8 @@ final class GroupClient {
         }
 
         guard let sender = s.member(opened.fromID) else { return 0 }
+        // Only the server has checked that a new device is signed in to its account.
+        if viaWifi, case .roster(let change) = payload, change.action == RosterPayload.deviceAdd { return Self.notOverWifi }
         let signingKey: Data
         if case .roster(let change) = payload, change.action == RosterPayload.deviceAdd {
             // Signed by the new device itself, which its certificate vouches for.
@@ -561,6 +612,7 @@ final class GroupClient {
             if let date {
                 mutate { $0.weddingDateSent = max($0.weddingDateSent, date.stamp.wallMillis) }
             }
+            noteSeen(own)
             return plan.apply(own, weddingDate: date)
         case .snapshot(let snapshot):
             guard sender.role.canEdit else { return 0 }
@@ -581,17 +633,38 @@ final class GroupClient {
         case .rekey(let rekey):
             if viaInbox { try await applyRekey(sender: sender, rekey: rekey, plan: plan) }
             return 0
-        case .rekeyBundle:
-            // Kept for passing on over Wi-Fi, which comes with Wi-Fi sync (SRS R13.5c).
+        case .rekeyBundle(let bundle):
+            // Kept for passing on over Wi-Fi to a member who missed their rekey (SRS R13.5c).
+            if !viaInbox && sender.role == .partner && bundle.epoch == state.epoch {
+                mutate { $0.rekeyBundle = bundle }
+            }
+            return 0
+        case .restore(let restore):
+            // A partner restored a backup: the plan is replaced from the team cloud, loaded online (SRS R11.7f).
+            if !viaInbox && sender.role == .partner {
+                mutate {
+                    $0.cloudToLoad = true
+                    $0.restoredDay = restore.day
+                }
+            }
             return 0
         }
+    }
+
+    // The largest stamp applied from the group, for the Wi-Fi hello.
+    private func noteSeen(_ changes: [ItemChange]) {
+        guard let newest = changes.map(\.stamp).max() else { return }
+        if let seen = state.lastSeen, newest <= seen { return }
+        mutate { $0.lastSeen = newest }
     }
 
     private func applySnapshotPlan(_ snapshot: SnapshotPayload, plan: PlanData) -> Int {
         if let date = snapshot.weddingDate {
             mutate { $0.weddingDateSent = max($0.weddingDateSent, date.stamp.wallMillis) }
         }
-        let applied = plan.apply(snapshot.changes, weddingDate: snapshot.weddingDate)
+        let changes = snapshot.allChanges
+        noteSeen(changes)
+        let applied = plan.apply(changes, weddingDate: snapshot.weddingDate)
         updatePartnerName(plan)
         return applied
     }
@@ -650,9 +723,6 @@ final class GroupClient {
             updateMember(sender.id) { member in
                 member.devices = member.devices.filter { $0.id != device.id } + [device]
             }
-            if shouldSendSnapshot(memberId: sender.id, newDevice: device.id), let member = state.member(sender.id) {
-                try await sendSnapshot(to: member, plan: plan)
-            }
         case RosterPayload.deviceRemove:
             // The member's own other device, or a partner's for a device the server no longer lists.
             guard let memberId = change.memberID, let deviceId = change.removedDeviceID else { return }
@@ -667,16 +737,6 @@ final class GroupClient {
         updateMember(memberId) { member in
             member.devices.removeAll { $0.id == deviceId }
         }
-    }
-
-    /// After a `device-add`, every other device that can edit sends the plan
-    /// to the member's inbox: the member's own devices, the partners' and
-    /// the coordinator's. Waiting on one chosen device could wait forever: a
-    /// reinstalled app's old install stays in the roster but never syncs.
-    /// The new device keeps the first snapshot it trusts; later ones change
-    /// nothing it already has.
-    private func shouldSendSnapshot(memberId: String, newDevice: String) -> Bool {
-        newDevice != state.deviceId && (memberId == state.myId || state.role.canEdit)
     }
 
     private func applyInviteMessage(_ invite: InvitePayload) {
@@ -758,7 +818,7 @@ final class GroupClient {
         try await lock.run { () async throws -> Void in
             guard state.role == .partner else { throw InviteNotAllowed(reason: .notAllowed) }
             guard memberId != state.myId else { throw GroupClientError.useLeave }
-            // Up to date first, so the snapshot for the new mailbox is complete.
+            // Up to date first, so the team cloud for the new mailbox is complete.
             _ = try await syncLocked(plan)
             if state.removed || state.removal != nil { return }
             guard let target = state.member(memberId) else { return }
@@ -815,7 +875,7 @@ final class GroupClient {
     // MARK: A team no phone has the plan of (SRS R12.4b)
 
     /// The other accounts the server lists on the team's group mailbox, for
-    /// a device still waiting for its first snapshot: whoever might yet have
+    /// a device that found no team cloud to load: whoever might yet have
     /// the plan. Their usernames come from the server, not the roster,
     /// which this device doesn't have.
     func otherAccounts() async throws -> [CloudAPI.MemberAccount] {
@@ -957,7 +1017,9 @@ final class GroupClient {
             r.switched = true
             let removal = r
             let removed = Set(r.removed)
+            let t = now()
             mutate { state in
+                state.earlierSecrets.append(EarlierSecret(epoch: state.epoch, secret: removal.oldSecret, roster: state.roster))
                 state.groupSecret = removal.secret
                 state.epoch = removal.epoch
                 state.roster = removal.roster
@@ -966,19 +1028,42 @@ final class GroupClient {
                 state.invites = []
                 state.left.removeAll { removed.contains($0) }
                 state.removal = removal
+                state.cloudVersion = 0
+                state.cloudPending = true
+                state.cloudToLoad = false
+                state.previousSecret = removal.oldSecret
+                state.previousUntil = t + EnvelopeLog.keepMillis
+                state.rekeyBundle = nil
             }
+            log.prune(epoch: state.epoch, since: t - EnvelopeLog.keepMillis)
         }
 
-        // 5. The plan and the rekeys on the new mailbox; this phone's open invites again.
-        if !r.announced {
-            for snapshot in try snapshotPayloads(plan) {
-                try await sendToGroup(.snapshot(snapshot))
+        // 5. The team cloud for the new epoch on the new mailbox, and the old
+        // mailbox's backups moved there (SRS R11.7d); the removed member can
+        // read neither.
+        if !r.cloudUploaded {
+            guard try await updateCloud(plan) else { throw URLError(.cannotConnectToHost) }
+            r.cloudUploaded = true
+            saveRemoval(r)
+        }
+        if !r.cloudMoved {
+            do {
+                try await api.moveCloud(key: try key, mailbox: newSecret.mailboxID, from: oldSecret.mailboxID)
+            } catch let error as ServerError where error.status == 404 {
+                // The old mailbox is already gone (step 6 ran before): nothing to move.
             }
+            r.cloudMoved = true
+            saveRemoval(r)
+        }
+        // The rekeys on the new mailbox, for passing on over Wi-Fi; this phone's open invites again.
+        if !r.announced {
             let sealed = r.rekeys
                 .filter { !$0.value.isEmpty }
                 .sorted { $0.key < $1.key }
                 .map { SealedRekey(member: $0.key, sealed: $0.value) }
-            try await sendToGroup(.rekeyBundle(RekeyBundlePayload(epoch: r.epoch, rekeys: sealed)))
+            let bundle = RekeyBundlePayload(epoch: r.epoch, rekeys: sealed)
+            try await sendToGroup(.rekeyBundle(bundle))
+            mutate { $0.rekeyBundle = bundle }
             try await announceMyInvites()
             try await replaceInboxSendKey()
             r.announced = true
@@ -1012,7 +1097,17 @@ final class GroupClient {
             reader = GroupCrypto.randomBytes(idBytes)
             _ = try await api.addReader(key: try key, mailbox: newSecret.mailboxID, reader: reader)
         }
+        let t = now()
         mutate { state in
+            // A partner keeps the old secret while a backup from its epoch exists (SRS R11.7g).
+            if me.role == .partner, let old = state.groupSecret {
+                state.earlierSecrets.append(EarlierSecret(epoch: state.epoch, secret: old, roster: state.roster))
+            } else {
+                state.earlierSecrets = []
+            }
+            state.earlierCheckedAt = 0
+            state.previousSecret = state.groupSecret
+            state.previousUntil = t + EnvelopeLog.keepMillis
             state.groupSecret = rekey.secret
             state.epoch = rekey.epoch
             state.roster = rekey.roster
@@ -1021,19 +1116,31 @@ final class GroupClient {
             state.groupAfter = 0
             state.invites = []
             state.left = state.left.filter { id in rekey.roster.contains { $0.id == id } }
+            // The new mailbox's team cloud is loaded at the next online sync (SRS R11.7c).
+            state.cloudVersion = 0
+            state.cloudPending = false
+            state.cloudToLoad = true
+            state.rekeyBundle = nil
+            state.rekeyFollowUp = true
         }
+        log.prune(epoch: state.epoch, since: t - EnvelopeLog.keepMillis)
         // Changes sent to the old mailbox may not have reached the remover:
         // send this device's from the last 30 days again (duplicates are harmless).
         if state.role.canEdit {
-            let since = now() - Self.resendMillis
+            let since = t - Self.resendMillis
             let recent = plan.localChanges(afterSeq: 0).changes.filter { $0.stamp.wallMillis >= since }
             for part in Self.chunk(recent) {
-                try await sendToGroup(.changes(ChangesPayload(changes: part)))
+                try queueToGroup(.changes(ChangesPayload(changes: part)))
             }
         }
+        updatePartnerName(plan)
+    }
+
+    // The rest of moving to a new epoch, online.
+    private func followUpRekey() async throws {
         try await announceMyInvites()
         try await replaceInboxSendKey()
-        updatePartnerName(plan)
+        mutate { $0.rekeyFollowUp = false }
     }
 
     /// After a move to a new epoch, the first of the member's devices to move
@@ -1117,55 +1224,452 @@ final class GroupClient {
     }
 
     // The rest of approving, once the server has the approval: tell the
-    // group, send the joiner the plan, close the invite.
+    // group, update the team cloud so its roster has the joiner, close the invite.
     private func finishApproval(_ mine: MyInvite, plan: PlanData) async throws {
         guard let member = mine.member else { return }
         try await sendToGroup(.roster(try RosterPayload.of(RosterPayload.add, member)))
-        try await sendSnapshot(to: member, plan: plan)
+        markCloudPending()
+        _ = try await updateCloud(plan)
         await closeInvite(mine)
     }
 
-    /// Sends `member` the whole plan and roster in its inbox, so it needn't wait for history.
-    private func sendSnapshot(to member: Member, plan: PlanData) async throws {
-        guard let inboxID = member.inboxId.flatMap({ try? GroupCrypto.unb64($0, length: 32) }),
-              let sendKey = member.inboxSendKey.flatMap({ try? GroupCrypto.unb64($0, length: 32) })
-        else { return }
-        let agreementPub = try GroupCrypto.unb64(member.agreementPub)
-        for snapshot in try snapshotPayloads(plan) {
-            let body = try Envelopes.forInbox(
-                try GroupPayload.snapshot(snapshot).encoded(), signer: try state.signer, epoch: state.epoch,
-                inboxID: inboxID, recipientAgreementPub: agreementPub
-            )
-            try await api.send(key: sendKey, mailbox: inboxID, body: body)
-        }
+    /// The whole plan and roster: the team cloud's content.
+    func snapshotPayload(_ plan: PlanData) -> SnapshotPayload {
+        let snapshot = plan.snapshot()
+        return SnapshotPayload.of(
+            group: state.group, epoch: state.epoch, roster: state.roster, changes: snapshot.changes,
+            weddingDate: snapshot.weddingDate
+        )
     }
 
-    /// The whole plan and roster, in parts small enough for one message each.
-    private func snapshotPayloads(_ plan: PlanData) throws -> [SnapshotPayload] {
-        let snapshot = plan.snapshot()
-        var parts = Self.chunk(snapshot.changes)
-        if parts.isEmpty { parts = [[]] }
-        let count = parts.count
-        return parts.enumerated().map { index, part in
-            SnapshotPayload(
-                group: state.group,
-                epoch: state.epoch,
-                roster: state.roster,
-                changes: part,
-                weddingDate: index == 0 ? snapshot.weddingDate : nil,
-                part: index + 1,
-                parts: count
-            )
-        }
+    /// `payload` as an envelope on the group mailbox of the current epoch.
+    func groupEnvelope(_ payload: GroupPayload) throws -> Data {
+        let secret = try groupSecret
+        return try Envelopes.forMailbox(
+            try payload.encoded(), signer: try state.signer, epoch: state.epoch,
+            mailboxID: secret.mailboxID, mailboxKey: secret.encryptKey
+        )
     }
 
     private func sendToGroup(_ payload: GroupPayload) async throws {
         let secret = try groupSecret
-        let body = try Envelopes.forMailbox(
-            try payload.encoded(), signer: try state.signer, epoch: state.epoch,
-            mailboxID: secret.mailboxID, mailboxKey: secret.encryptKey
-        )
+        let body = try groupEnvelope(payload)
         try await groupCall { try await api.send(key: try key, mailbox: secret.mailboxID, body: body) }
+        try log.add(body, epoch: state.epoch, at: now(), mine: true, onMailbox: true)
+    }
+
+    /// Puts `payload` in the outbox, for the group mailbox at the next online
+    /// sync and for Wi-Fi meanwhile.
+    private func queueToGroup(_ payload: GroupPayload) throws {
+        try log.add(try groupEnvelope(payload), epoch: state.epoch, at: now(), mine: true)
+    }
+
+    /// Sends the envelopes waiting in the outbox, exactly as they are: with
+    /// `mineOnly`, this phone's own; otherwise also those it received over Wi-Fi.
+    ///
+    /// - Returns: how many were sent.
+    private func sendWaiting(mineOnly: Bool) async throws -> Int {
+        let secret = try groupSecret
+        var sent = 0
+        for entry in log.waiting(epoch: state.epoch, mineOnly: mineOnly) {
+            guard let body = log.body(entry.id) else { continue }
+            try await groupCall { try await api.send(key: try key, mailbox: secret.mailboxID, body: body) }
+            try log.markOnMailbox(entry.id)
+            sent += 1
+        }
+        return sent
+    }
+
+    private func markCloudPending() {
+        if !state.cloudPending { mutate { $0.cloudPending = true } }
+    }
+
+    // MARK: The team cloud (SRS R11.7)
+
+    /// Loads the team cloud and merges it into the plan by stamp, then
+    /// clears `cloudToLoad` (SRS R11.7c). A copy that can't be checked yet
+    /// (signed by a member this device hasn't heard of) is tried again after
+    /// the group mailbox. With no copy yet, a partner's or the coordinator's
+    /// device uploads one; other devices keep looking.
+    ///
+    /// - Returns: how many items changed.
+    private func loadCloud(_ plan: PlanData) async throws -> Int {
+        let mailbox = try groupSecret.mailboxID
+        guard let copy = try await groupCall({ try await api.getCloud(key: try key, mailbox: mailbox) }) else {
+            if state.role.canEdit && !state.roster.isEmpty { mutate { $0.cloudToLoad = false } }
+            return 0
+        }
+        guard let applied = try mergeCloud(copy, plan: plan) else { return 0 }
+        mutate {
+            $0.cloudToLoad = false
+            $0.cloudVersion = copy.version
+        }
+        return applied
+    }
+
+    /// Merges a copy of the team cloud into the plan, after checking it
+    /// ("Format"). A device with only the keyring (no roster yet) trusts the
+    /// copy's own roster if it lists this member with this device's identity
+    /// keys and a partner's or coordinator's device it certifies signed it.
+    ///
+    /// - Returns: how many items changed, or nil if the copy wasn't used.
+    private func mergeCloud(_ copy: CloudAPI.CloudCopy, plan: PlanData) throws -> Int? {
+        let s = state
+        guard copy.epoch == s.epoch, let opened = try? TeamCloud.open(copy.body, secret: try groupSecret) else { return nil }
+        let snapshot = opened.snapshot
+        guard snapshot.group.method == s.group.method else { return nil }
+        if s.roster.isEmpty {
+            guard let me = snapshot.roster.first(where: { $0.id == s.myId }),
+                  me.signingPub == s.signingPublic, me.agreementPub == s.agreementPublic,
+                  opened.signedByEditor(in: snapshot.roster)
+            else { return nil }
+            mutate {
+                $0.roster = snapshot.roster
+                $0.role = me.role
+            }
+            plan.fillMyName(me.name)
+        } else {
+            guard opened.signedByEditor(in: s.roster) else { return nil }
+            // Members added that this device hasn't heard of yet.
+            let known = Set(s.roster.map(\.id))
+            let added = snapshot.roster.filter { !known.contains($0.id) && !s.left.contains($0.id) }
+            if !added.isEmpty { mutate { $0.roster += added } }
+        }
+        return applySnapshotPlan(snapshot, plan: plan)
+    }
+
+    /// Uploads the team cloud from this device's plan, which holds every
+    /// change it has fetched ("Keeping it up to date"). On `409` it merges
+    /// the newer copy and tries again. If it can't (offline, or too large),
+    /// the pending flag stays for the next sync.
+    ///
+    /// - Returns: true if the team cloud now has this device's plan.
+    private func updateCloud(_ plan: PlanData) async throws -> Bool {
+        guard state.role.canEdit, !state.roster.isEmpty else { return false }
+        markCloudPending()
+        for _ in 0..<Self.cloudAttempts {
+            let secret = try groupSecret
+            let body = try TeamCloud.seal(snapshotPayload(plan), signer: try state.signer, epoch: state.epoch, secret: secret)
+            let base = state.cloudVersion
+            let epoch = state.epoch
+            do {
+                let version = try await groupCall {
+                    try await api.putCloud(key: try key, mailbox: secret.mailboxID, body: body, base: base, epoch: epoch)
+                }
+                mutate {
+                    $0.cloudVersion = version
+                    $0.cloudPending = false
+                }
+                return true
+            } catch let error as ServerError {
+                // Too large (413) stays pending; a changed copy (409) is merged below.
+                if error.status == 413 { return false }
+                if !error.isConflict { throw error }
+            } catch is URLError {
+                return false // no connection: tried again at the next sync
+            } catch is UnreadableAnswer {
+                return false
+            }
+            let copy: CloudAPI.CloudCopy?
+            do {
+                copy = try await groupCall { try await api.getCloud(key: try key, mailbox: secret.mailboxID) }
+            } catch is URLError {
+                return false
+            } catch is UnreadableAnswer {
+                return false
+            }
+            // A copy this device can't check is replaced by its own.
+            if let copy { _ = try mergeCloud(copy, plan: plan) }
+            mutate { $0.cloudVersion = copy?.version ?? 0 }
+        }
+        return false
+    }
+
+    /// The team cloud's daily backups, newest first (SRS R11.7f).
+    func cloudBackups() async throws -> [CloudAPI.CloudBackup] {
+        try await lock.run { () async throws -> [CloudAPI.CloudBackup] in
+            let mailbox = try groupSecret.mailboxID
+            return try await groupCall { try await api.listCloudBackups(key: try key, mailbox: mailbox) }
+        }
+    }
+
+    /// True if this device has the group secret that opens `backup`: its
+    /// epoch's, now or kept (SRS R11.7g).
+    func canOpen(_ backup: CloudAPI.CloudBackup) -> Bool {
+        backup.epoch == state.epoch || state.earlierSecrets.contains { $0.epoch == backup.epoch }
+    }
+
+    /// Restores a team cloud backup for the whole team ("Restoring a
+    /// backup", SRS R11.7f). Only a partner can; the app first says that it
+    /// replaces the plan for everyone, and asks to confirm.
+    ///
+    /// - Throws: `CloudRestoreError` if the backup can't be opened or
+    ///   checked (nothing changed); `InviteNotAllowed` if this member isn't a partner.
+    func restoreBackup(_ backup: CloudAPI.CloudBackup, plan: PlanData) async throws {
+        try await lock.run { () async throws -> Void in
+            guard state.role == .partner else { throw InviteNotAllowed(reason: .notAllowed) }
+            // Up to date first, so every item now in the plan gets its tombstone.
+            _ = try await syncLocked(plan)
+            if state.removed { return }
+            let secret: GroupSecret
+            let roster: [Member]
+            if backup.epoch == state.epoch {
+                secret = try groupSecret
+                roster = state.roster
+            } else {
+                guard let earlier = state.earlierSecrets.first(where: { $0.epoch == backup.epoch }),
+                      let earlierSecret = try? GroupSecret(GroupCrypto.unb64(earlier.secret, length: secretBytes))
+                else { throw CloudRestoreError(reason: .noKey) }
+                secret = earlierSecret
+                roster = earlier.roster
+            }
+            let mailbox = try groupSecret.mailboxID
+
+            // 1. Download, open with that epoch's secret, and check the signer against that epoch's roster.
+            let copy = try await groupCall { try await api.downloadCloudBackup(key: try key, mailbox: mailbox, id: backup.id) }
+            guard let opened = try? TeamCloud.open(copy.body, secret: secret),
+                  opened.epoch == backup.epoch, opened.signedByEditor(in: roster)
+            else { throw CloudRestoreError(reason: .unreadable) }
+
+            // 2. The restored plan, with fresh stamps that win on every device:
+            // every item in the backup, and a tombstone for each current item it lacks.
+            let current = plan.snapshot()
+            let fromBackup = opened.snapshot.allChanges
+            let newest = (current.changes + fromBackup).map(\.stamp.wallMillis).max() ?? 0
+            let newestDate = max(current.weddingDate?.stamp.wallMillis ?? 0, opened.snapshot.weddingDate?.stamp.wallMillis ?? 0)
+            let stamp = Stamp(wallMillis: max(now(), newest + 1, newestDate + 1), counter: 0, deviceID: plan.deviceID())
+            var backupItems: [String: ItemChange] = [:]
+            for change in fromBackup { backupItems[Self.itemKey(change)] = change }
+            var restored = backupItems.values.sorted { Self.itemKey($0) < Self.itemKey($1) }.map { change in
+                var fresh = change
+                fresh.stamp = stamp
+                return fresh
+            }
+            restored += current.changes
+                .filter { !$0.deleted && backupItems[Self.itemKey($0)] == nil }
+                .map { ItemChange(op: ItemChange.delete, table: $0.table, key: $0.key, stamp: stamp, row: nil) }
+            var date = opened.snapshot.weddingDate ?? current.weddingDate
+            date?.stamp = stamp
+            // Tombstones the backup doesn't have are kept, so deleted items stay deleted.
+            let keptTombstones = current.changes.filter { $0.deleted && backupItems[Self.itemKey($0)] == nil }
+            let snapshot = SnapshotPayload.of(
+                group: state.group, epoch: state.epoch, roster: state.roster, changes: restored + keptTombstones,
+                weddingDate: date
+            )
+
+            // 3. Encrypted for the current epoch, it replaces the team cloud.
+            let body = try TeamCloud.seal(snapshot, signer: try state.signer, epoch: state.epoch, secret: try groupSecret)
+            var version: Int64?
+            for _ in 0..<Self.cloudAttempts where version == nil {
+                let base = state.cloudVersion
+                let epoch = state.epoch
+                do {
+                    version = try await groupCall {
+                        try await api.restoreCloud(
+                            key: try key, mailbox: mailbox, body: body, base: base, epoch: epoch, from: backup.id
+                        )
+                    }
+                } catch let error as ServerError where error.isConflict {
+                    // Changed meanwhile: the restore replaces it all the same.
+                    let latest = try await groupCall { try await api.getCloud(key: try key, mailbox: mailbox) }
+                    mutate { $0.cloudVersion = latest?.version ?? 0 }
+                }
+            }
+            guard let version else { throw ServerError(status: 409) }
+            mutate {
+                $0.cloudVersion = version
+                $0.cloudPending = false
+            }
+            _ = plan.apply(restored, weddingDate: date)
+            noteSeen(restored)
+
+            // 4. Everyone else loads it.
+            try await sendToGroup(.restore(RestorePayload(day: backup.day, version: version)))
+        }
+    }
+
+    private nonisolated static func itemKey(_ change: ItemChange) -> String {
+        change.table + "\u{0}" + change.key
+    }
+
+    /// The day of the backup a partner restored, once, for the app to say so.
+    func takeRestoredDay() async -> String? {
+        await lock.run {
+            guard let day = state.restoredDay else { return nil }
+            mutate { $0.restoredDay = nil }
+            return day
+        }
+    }
+
+    /// Drops earlier group secrets that no team cloud backup needs any more
+    /// (SRS R11.7g): after each new epoch, and once a day. Only once the
+    /// server keeps its full set of backups, none from an epoch, is that
+    /// epoch's surely gone; until then, its secret stays.
+    private func checkEarlierSecrets() async throws {
+        let t = now()
+        if state.earlierSecrets.isEmpty {
+            mutate { $0.earlierCheckedAt = t }
+            return
+        }
+        let mailbox = try groupSecret.mailboxID
+        let backups = try await groupCall { try await api.listCloudBackups(key: try key, mailbox: mailbox) }
+        let epochs = Set(backups.map(\.epoch))
+        mutate { state in
+            if backups.count >= Self.cloudBackupsKept {
+                state.earlierSecrets = state.earlierSecrets.filter { epochs.contains($0.epoch) }
+            }
+            state.earlierCheckedAt = t
+        }
+    }
+
+    // MARK: Wi-Fi sync (SRS R13)
+
+    /// The tags for a Wi-Fi sync now: the one this phone announces, with its
+    /// key, and those it looks for, each with the key to connect with: the
+    /// current epoch's, and for 30 days after a new one, the previous
+    /// epoch's, to pass the new secret on to members who missed it.
+    struct WifiKeys: Sendable {
+        var announce: String
+        var key: Data
+        var lookFor: [String: Data]
+    }
+
+    /// Nil if this phone can't sync over Wi-Fi: no team, or no group secret.
+    func wifiKeys() -> WifiKeys? {
+        let s = state
+        guard !s.removed, !s.roster.isEmpty, s.role != .vendor, let current = s.secret?.wifiKey else { return nil }
+        let t = now()
+        var lookFor: [String: Data] = [:]
+        if let previous = s.previous(now: t)?.wifiKey {
+            for tag in WifiTags.around(previous, now: t) { lookFor[tag] = previous }
+        }
+        for tag in WifiTags.around(current, now: t) { lookFor[tag] = current }
+        return WifiKeys(announce: WifiTags.tag(current, hour: WifiTags.hour(t)), key: current, lookFor: lookFor)
+    }
+
+    /// Before a Wi-Fi sync: this phone's changes go into the outbox as
+    /// envelopes, so they travel over Wi-Fi now and to the mailbox later;
+    /// and the snapshot it may send is taken.
+    func prepareWifi(plan: PlanData) async throws {
+        try await lock.run { () async throws -> Void in
+            guard !state.removed, state.role.canEdit, !state.roster.isEmpty else {
+                wifiSnapshotCache = nil
+                return
+            }
+            _ = try queueOwnChanges(plan)
+            wifiSnapshotCache = snapshotPayload(plan)
+        }
+    }
+
+    // Taken once, before connecting, under the lock.
+    private var wifiSnapshotCache: SnapshotPayload?
+
+    /// This phone's `hello` for the connection with `transcript`.
+    func wifiHello(transcript: Data) throws -> WifiHello {
+        let s = state
+        let sig = try GroupCrypto.sign(privateDER: try GroupCrypto.unb64(s.deviceSigningPrivate), data: Self.wifiHelloLabel + transcript)
+        return WifiHello(
+            protocolVersion: WifiExchange.protocolVersion, memberId: s.myId, device: s.deviceId, epoch: s.epoch,
+            name: s.me?.name ?? "", role: s.role, lastSeen: s.lastSeen, sig: GroupCrypto.b64(sig)
+        )
+    }
+
+    /// Checks another phone's `hello`: its member is in this phone's current
+    /// roster with that role, the device is that member's, and the signature
+    /// of this connection's transcript verifies (SRS R13.6b). A vendor's is
+    /// refused: vendors come in a later update.
+    ///
+    /// - Returns: the member, or nil.
+    func checkWifiHello(_ hello: WifiHello, transcript: Data) -> Member? {
+        let s = state
+        if hello.memberId == s.myId && hello.device == s.deviceId { return nil }
+        guard let member = s.member(hello.memberId), member.role == hello.role, member.role != .vendor,
+              let key = member.deviceSigningKey(hello.device),
+              let sig = try? GroupCrypto.unb64(hello.sig),
+              GroupCrypto.verify(publicDER: key, data: Self.wifiHelloLabel + transcript, signature: sig)
+        else { return nil }
+        return member
+    }
+
+    /// `memberId`'s sealed rekey from the bundle, for 30 days after this phone moved to a new epoch.
+    func sealedRekey(for memberId: String) -> String? {
+        let s = state
+        guard s.previousUntil > now(), let bundle = s.rekeyBundle, bundle.epoch == s.epoch else { return nil }
+        return bundle.rekeys.first { $0.member == memberId }?.sealed
+    }
+
+    /// True if a member whose newest applied change is `lastSeen` needs the
+    /// whole plan: away more than 30 days.
+    func needsWifiSnapshot(lastSeen: Stamp?) -> Bool {
+        guard state.role.canEdit else { return false }
+        guard let lastSeen else { return true }
+        return lastSeen.wallMillis < now() - EnvelopeLog.keepMillis
+    }
+
+    /// The whole plan as an envelope signed by this phone, sent over Wi-Fi
+    /// only; nil if this phone can't send one.
+    func wifiSnapshot() -> Data? {
+        guard let snapshot = wifiSnapshotCache, snapshot.epoch == state.epoch else { return nil }
+        return try? groupEnvelope(.snapshot(snapshot))
+    }
+
+    /// What one Wi-Fi connection changed here.
+    struct WifiResult: Equatable, Sendable {
+        var applied: Int
+        var movedEpoch: Bool
+    }
+
+    /// Applies what a Wi-Fi connection brought: each envelope once, checked
+    /// exactly as one from the group mailbox, and added to the log, so a
+    /// partner's or the coordinator's phone sends it on at its next online
+    /// sync (SRS R13.4c); the other phone's name (SRS R13.5a); or a rekey
+    /// this phone missed (SRS R13.5c).
+    func finishWifi(_ outcome: WifiExchange.Outcome, plan: PlanData) async throws -> WifiResult {
+        try await lock.run { () async throws -> WifiResult in
+            switch outcome {
+            case .synced(let member, _, let name, let received):
+                var applied = 0
+                let epoch = state.epoch
+                for body in received {
+                    if state.epoch != epoch || state.removed { break }
+                    if log.entry(EnvelopeLog.idOf(body)) != nil { continue }
+                    // A snapshot is for this connection only: applied, never logged or sent on.
+                    if isSnapshot(body) {
+                        applied += max(0, try await handle(plan, body: body, viaInbox: false, viaWifi: true))
+                        continue
+                    }
+                    let result = try await handle(plan, body: body, viaInbox: false, viaWifi: true)
+                    // One not accepted over Wi-Fi is applied when it comes from the mailbox.
+                    try log.add(body, epoch: epoch, at: now(), received: result != Self.notOverWifi)
+                    applied += max(0, result)
+                }
+                updateWifiName(member: member, name: name, plan: plan)
+                return WifiResult(applied: applied, movedEpoch: false)
+            case .gotRekey(_, let sealed):
+                let before = state.epoch
+                guard let body = try? GroupCrypto.unb64(sealed) else { return WifiResult(applied: 0, movedEpoch: false) }
+                if state.inbox != nil { _ = try await handle(plan, body: body, viaInbox: true) }
+                return WifiResult(applied: 0, movedEpoch: state.epoch > before)
+            default:
+                return WifiResult(applied: 0, movedEpoch: false)
+            }
+        }
+    }
+
+    private func isSnapshot(_ body: Data) -> Bool {
+        guard let secret = try? groupSecret,
+              let opened = try? Envelopes.openMailbox(body, mailboxID: secret.mailboxID, mailboxKey: secret.encryptKey),
+              case .snapshot? = try? GroupPayload.decode(opened.inner)
+        else { return false }
+        return true
+    }
+
+    // Each hello updates the sender's name, as in R11.5 (SRS R13.5a).
+    private func updateWifiName(member: Member, name: String, plan: PlanData) {
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameCharacters))
+        guard let current = state.member(member.id), !trimmed.isEmpty, trimmed != current.name else { return }
+        updateMember(member.id) { $0.name = trimmed }
+        updatePartnerName(plan)
     }
 
     private func replaceInvite(_ mine: MyInvite) {
@@ -1232,7 +1736,7 @@ final class GroupClient {
     /// each. The caller then adds the team to the keyring.
     ///
     /// - Parameter sentUpToSeq: this device's current change number: its
-    ///   plan reaches joiners in their snapshot, so it isn't sent again.
+    ///   plan reaches joiners in the team cloud, so it isn't sent again.
     static func createServerGroup(
         account: AccountState, name: String, sentUpToSeq: Int64, now: Int64 = currentMillis()
     ) async throws -> GroupState {
@@ -1281,14 +1785,16 @@ final class GroupClient {
             roster: [me],
             groupReader: GroupCrypto.b64(groupReader),
             inboxReader: GroupCrypto.b64(inboxReader),
-            sentUpToSeq: sentUpToSeq
+            sentUpToSeq: sentUpToSeq,
+            // The first team cloud (base 0) goes up at the first sync, with the plan.
+            more: GroupState.More(cloudPending: true)
         )
     }
 
     /// The team `team` from the keyring, on a device that just signed in to
     /// an account already in it ("Signing in on a new device"). It has no
     /// roster yet: at its first sync it sends `device-add`, and the plan and
-    /// roster then come in a snapshot to the member's inbox.
+    /// roster then come from the team cloud (SRS R12.4b).
     nonisolated static func fromKeyring(account: AccountState, team: KeyringTeam) -> GroupState {
         let identity = account.keyring.identity
         return GroupState(
@@ -1308,7 +1814,8 @@ final class GroupClient {
             groupSecret: team.secret,
             epoch: team.epoch,
             deviceAnnounced: false,
-            inKeyring: true
+            inKeyring: true,
+            more: GroupState.More(cloudToLoad: true, earlierSecrets: team.role == .partner ? team.earlierSecrets : [])
         )
     }
 
@@ -1340,6 +1847,18 @@ nonisolated struct GroupMailboxGone: Error {
 
 /// This device was signed out of its account: the server no longer knows its key (SRS R12.4e).
 nonisolated struct DeviceSignedOut: Error {}
+
+/// A team cloud backup couldn't be restored; nothing changed (SRS R10.3, R10.4).
+nonisolated struct CloudRestoreError: Error {
+    nonisolated enum Reason: Sendable {
+        /// The group secret of the backup's epoch is no longer kept.
+        case noKey
+        /// It doesn't decrypt, or isn't signed by a partner's or the coordinator's device.
+        case unreadable
+    }
+
+    let reason: Reason
+}
 
 /// This member may not make that invite.
 nonisolated struct InviteNotAllowed: Error {

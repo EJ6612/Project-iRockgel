@@ -6,8 +6,8 @@
 import Foundation
 
 /// The Rockgel server's API, version 2 (docs/cloud-api.md in the server
-/// repository; SRS R11.8, R12): accounts, mailboxes, invites and cloud
-/// backups. Every call is one HTTPS request.
+/// repository; SRS R11.8, R12): accounts, mailboxes, invites and the team
+/// cloud. Every call is one HTTPS request.
 ///
 /// `key` is always a device key ("Device keys"): an account device's, or a
 /// viewer's.
@@ -15,10 +15,16 @@ nonisolated struct CloudAPI {
     /// The API version this app speaks.
     static let apiVersion = 2
     static let service = "rockgel-server"
-    /// The server refuses larger backups (SRS R11.8d).
-    static let maxBackupBytes = 32 * 1024 * 1024
+    /// The server refuses a larger team cloud (SRS R11.8d).
+    static let maxCloudBytes = 32 * 1024 * 1024
     private static let maxResponseBytes = 8 * 1024 * 1024
-    private static let backupFormatHeader = "Rockgel-Backup-Format"
+    // A transfer of the team cloud may take up to 15 minutes (docs/cloud-api.md).
+    private static let cloudTimeout: TimeInterval = 15 * 60
+    private static let cloudVersionHeader = "Rockgel-Cloud-Version"
+    private static let cloudBaseHeader = "Rockgel-Cloud-Base"
+    private static let cloudEpochHeader = "Rockgel-Cloud-Epoch"
+    private static let restoreFromHeader = "Rockgel-Restore-From"
+    private static let noCloudYet = "no team cloud yet"
     private static let rateLimitRetries = 2
 
     /// The server's address, e.g. https://rockgel.ej6612.dev, with no final "/".
@@ -544,55 +550,108 @@ nonisolated struct CloudAPI {
         _ = try await call("DELETE", "/v2/invites/\(b(token))/response")
     }
 
-    // MARK: Cloud backups (SRS R11.7)
+    // MARK: Team cloud (SRS R11.7)
 
-    /// One cloud backup, as the server lists it: when, how big, and from which device.
-    struct BackupInfo: Decodable, Equatable, Sendable, Identifiable {
+    /// The team cloud as the server has it: the encrypted copy, its version
+    /// and the epoch it is encrypted for.
+    struct CloudCopy: Sendable {
+        var body: Data
+        var version: Int64
+        var epoch: Int
+    }
+
+    /// One daily backup of a team cloud (R11.7e): the UTC day it shows the
+    /// end of, e.g. "2026-12-17".
+    struct CloudBackup: Decodable, Equatable, Sendable, Identifiable {
         var id: String
-        var createdAt = ""
+        var day = ""
+        var version: Int64 = 0
+        var epoch = 0
         var sizeBytes: Int64 = 0
-        var formatVersion = 0
-        var device = ""
 
-        private enum CodingKeys: String, CodingKey { case id, createdAt, sizeBytes, formatVersion, device }
+        init(id: String, day: String, version: Int64, epoch: Int, sizeBytes: Int64) {
+            self.id = id
+            self.day = day
+            self.version = version
+            self.epoch = epoch
+            self.sizeBytes = sizeBytes
+        }
+
+        private enum CodingKeys: String, CodingKey { case id, day, version, epoch, sizeBytes }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             id = try c.decode(String.self, forKey: .id)
-            createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+            day = try c.decodeIfPresent(String.self, forKey: .day) ?? ""
+            version = try c.decodeIfPresent(Int64.self, forKey: .version) ?? 0
+            epoch = try c.decodeIfPresent(Int.self, forKey: .epoch) ?? 0
             sizeBytes = try c.decodeIfPresent(Int64.self, forKey: .sizeBytes) ?? 0
-            formatVersion = try c.decodeIfPresent(Int.self, forKey: .formatVersion) ?? 0
-            device = try c.decodeIfPresent(String.self, forKey: .device) ?? ""
         }
     }
 
-    private struct BackupList: Decodable { var backups: [BackupInfo]? }
+    private struct CloudBackupList: Decodable { var backups: [CloudBackup]? }
+    private struct CloudSaved: Decodable { var version: Int64? }
+    private struct MoveBody: Encodable { var from: String }
 
-    /// Uploads a backup file, already encrypted with the account's backup
-    /// key (SRS R11.7h). The server keeps the account's newest three.
-    func uploadBackup(key: Data, file: Data, formatVersion: Int) async throws -> BackupInfo {
+    /// The group mailbox's team cloud, or nil if nobody has uploaded one yet.
+    /// Partners, the coordinator and viewers can read it.
+    func getCloud(key: Data, mailbox: Data) async throws -> CloudCopy? {
+        let response: Response
+        do {
+            response = try await call(
+                "GET", "/v2/mailboxes/\(b(mailbox))/cloud", key: key, headers: ["Accept": octet],
+                timeout: Self.cloudTimeout, maxBytes: Self.maxCloudBytes
+            )
+        } catch let error as ServerError where error.status == 404 && error.error == Self.noCloudYet {
+            return nil
+        }
+        return try response.cloudCopy()
+    }
+
+    /// Replaces the team cloud with `body`, encrypted for `epoch`, if the
+    /// server's copy is still version `base` (0 if there is none yet).
+    ///
+    /// - Returns: the new version.
+    /// - Throws: `ServerError` 409 if the copy changed since `base`: read it, merge and try again.
+    func putCloud(key: Data, mailbox: Data, body: Data, base: Int64, epoch: Int) async throws -> Int64 {
         try await call(
-            "POST", "/v2/backups", key: key, body: Body(bytes: file, contentType: octet),
-            headers: [Self.backupFormatHeader: String(formatVersion)], timeout: 15 * 60
-        ).json(BackupInfo.self)
+            "PUT", "/v2/mailboxes/\(b(mailbox))/cloud", key: key, body: Body(bytes: body, contentType: octet),
+            headers: [Self.cloudBaseHeader: String(base), Self.cloudEpochHeader: String(epoch)],
+            timeout: Self.cloudTimeout
+        ).json(CloudSaved.self).version ?? 0
     }
 
-    /// The account's cloud backups, newest first.
-    func listBackups(key: Data) async throws -> [BackupInfo] {
-        try await call("GET", "/v2/backups", key: key).json(BackupList.self).backups ?? []
+    /// The team cloud's daily backups, newest first (R11.7f).
+    func listCloudBackups(key: Data, mailbox: Data) async throws -> [CloudBackup] {
+        try await call("GET", "/v2/mailboxes/\(b(mailbox))/cloud/backups", key: key).json(CloudBackupList.self).backups ?? []
     }
 
-    /// Downloads a backup file.
-    func downloadBackup(key: Data, id: String) async throws -> Data {
+    /// Downloads one backup, still encrypted for the epoch it was made in.
+    func downloadCloudBackup(key: Data, mailbox: Data, id: String) async throws -> CloudCopy {
         try await call(
-            "GET", "/v2/backups/\(pathPart(id))", key: key, headers: ["Accept": octet],
-            timeout: 15 * 60, maxBytes: Self.maxBackupBytes
-        ).body
+            "GET", "/v2/mailboxes/\(b(mailbox))/cloud/backups/\(pathPart(id))", key: key, headers: ["Accept": octet],
+            timeout: Self.cloudTimeout, maxBytes: Self.maxCloudBytes
+        ).cloudCopy()
     }
 
-    /// Deletes every cloud backup of the account (SRS R11.7d).
-    func deleteAllBackups(key: Data) async throws {
-        _ = try await call("DELETE", "/v2/backups", key: key)
+    /// A partner restores backup `from`: `body` is the restored plan,
+    /// encrypted for the current `epoch` (R11.7f). Only owners (partners) may.
+    ///
+    /// - Returns: the new version.
+    func restoreCloud(key: Data, mailbox: Data, body: Data, base: Int64, epoch: Int, from: String) async throws -> Int64 {
+        try await call(
+            "POST", "/v2/mailboxes/\(b(mailbox))/cloud/restore", key: key, body: Body(bytes: body, contentType: octet),
+            headers: [
+                Self.cloudBaseHeader: String(base), Self.cloudEpochHeader: String(epoch), Self.restoreFromHeader: from,
+            ],
+            timeout: Self.cloudTimeout
+        ).json(CloudSaved.self).version ?? 0
+    }
+
+    /// Moves the backups of the old group mailbox `from` to `mailbox`, after
+    /// the group secret was replaced (R11.7d). The caller's account must own both.
+    func moveCloud(key: Data, mailbox: Data, from: Data) async throws {
+        _ = try await call("POST", "/v2/mailboxes/\(b(mailbox))/cloud/move", key: key, body: try json(MoveBody(from: b(from))))
     }
 
     // MARK: HTTP
@@ -607,6 +666,16 @@ nonisolated struct CloudAPI {
     private struct Response {
         let status: Int
         let body: Data
+        /// The answer's headers, with lowercase names.
+        var headers: [String: String] = [:]
+
+        func cloudCopy() throws -> CloudCopy {
+            guard let version = headers[CloudAPI.cloudVersionHeader.lowercased()].flatMap({ Int64($0) }),
+                  let epoch = headers[CloudAPI.cloudEpochHeader.lowercased()].flatMap({ Int64($0) }),
+                  (1...0xFFFF_FFFF).contains(epoch)
+            else { throw UnreadableAnswer() }
+            return CloudCopy(body: body, version: version, epoch: Int(epoch))
+        }
 
         func json<T: Decodable>(_ type: T.Type) throws -> T {
             do {
@@ -616,6 +685,8 @@ nonisolated struct CloudAPI {
             }
         }
     }
+
+    private struct ErrorBody: Decodable { var error: String? }
 
     private func json<T: Encodable>(_ value: T) throws -> Body {
         Body(bytes: try GroupJSON.encode(value), contentType: "application/json")
@@ -683,8 +754,17 @@ nonisolated struct CloudAPI {
         let (data, response) = try await CloudSession.shared.data(for: request, delegate: CloudSession.noRedirects)
         guard let http = response as? HTTPURLResponse else { throw UnreadableAnswer() }
         guard data.count <= maxBytes else { throw UnreadableAnswer() }
-        guard (200...299).contains(http.statusCode) else { throw ServerError(status: http.statusCode) }
-        return Response(status: http.statusCode, body: data)
+        guard (200...299).contains(http.statusCode) else {
+            let error = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error
+            throw ServerError(status: http.statusCode, error: error)
+        }
+        var headers: [String: String] = [:]
+        for (name, value) in http.allHeaderFields {
+            if let name = name as? String, let value = value as? String {
+                headers[name.lowercased()] = value
+            }
+        }
+        return Response(status: http.statusCode, body: data, headers: headers)
     }
 }
 
@@ -716,6 +796,13 @@ nonisolated enum CloudSession {
 /// for a key it doesn't know, 410 for an invite that is gone.
 nonisolated struct ServerError: Error, Equatable {
     let status: Int
+    /// The server's description of the error, from the answer's `{"error": …}`.
+    var error: String? = nil
+
+    init(status: Int, error: String? = nil) {
+        self.status = status
+        self.error = error
+    }
 
     var isConflict: Bool { status == 409 }
     var isGone: Bool { status == 410 }

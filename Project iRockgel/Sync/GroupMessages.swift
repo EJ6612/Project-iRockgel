@@ -336,6 +336,7 @@ nonisolated enum GroupPayload: Sendable {
     case syncExtend(SyncExtendPayload)
     case rekey(RekeyPayload)
     case rekeyBundle(RekeyBundlePayload)
+    case restore(RestorePayload)
 
     private struct TypeOnly: Decodable {
         var type: String?
@@ -357,6 +358,7 @@ nonisolated enum GroupPayload: Sendable {
         case SyncExtendPayload.type: return .syncExtend(try GroupJSON.decode(SyncExtendPayload.self, from: data))
         case RekeyPayload.type: return .rekey(try GroupJSON.decode(RekeyPayload.self, from: data))
         case RekeyBundlePayload.type: return .rekeyBundle(try GroupJSON.decode(RekeyBundlePayload.self, from: data))
+        case RestorePayload.type: return .restore(try GroupJSON.decode(RestorePayload.self, from: data))
         default: return nil
         }
     }
@@ -371,6 +373,7 @@ nonisolated enum GroupPayload: Sendable {
         case .syncExtend(let payload): return try GroupJSON.encode(payload)
         case .rekey(let payload): return try GroupJSON.encode(payload)
         case .rekeyBundle(let payload): return try GroupJSON.encode(payload)
+        case .restore(let payload): return try GroupJSON.encode(payload)
         }
     }
 }
@@ -467,42 +470,60 @@ nonisolated struct RosterPayload: Codable, Equatable, Sendable {
     }
 }
 
-/// The whole plan and roster, so a new member doesn't wait for the group's history.
+/// The whole plan and roster: the team cloud's content (SRS R11.7), and
+/// sent over Wi-Fi to a member that has been away a long time (SRS R13.4).
 nonisolated struct SnapshotPayload: Codable, Equatable, Sendable {
     static let type = "snapshot"
 
     var group: GroupRecord
     var epoch: Int
     var roster: [Member]
-    var changes: [ItemChange]
+    /// Every item, as an `upsert`.
+    var items: [ItemChange]
+    /// The deletions still kept, as a `delete`.
+    var tombstones: [ItemChange]
     var weddingDate: WeddingDateValue?
-    var part: Int
-    var parts: Int
+    /// An older app's single list of both, still read.
+    var changes: [ItemChange]?
 
     init(
-        group: GroupRecord, epoch: Int, roster: [Member], changes: [ItemChange],
-        weddingDate: WeddingDateValue?, part: Int = 1, parts: Int = 1
+        group: GroupRecord, epoch: Int, roster: [Member], items: [ItemChange] = [], tombstones: [ItemChange] = [],
+        weddingDate: WeddingDateValue?, changes: [ItemChange]? = nil
     ) {
         self.group = group
         self.epoch = epoch
         self.roster = roster
-        self.changes = changes
+        self.items = items
+        self.tombstones = tombstones
         self.weddingDate = weddingDate
-        self.part = part
-        self.parts = parts
+        self.changes = changes
     }
 
-    private enum CodingKeys: String, CodingKey { case group, epoch, roster, changes, weddingDate, part, parts }
+    /// A snapshot of `changes`, split into items and tombstones.
+    static func of(
+        group: GroupRecord, epoch: Int, roster: [Member], changes: [ItemChange], weddingDate: WeddingDateValue?
+    ) -> SnapshotPayload {
+        SnapshotPayload(
+            group: group, epoch: epoch, roster: roster,
+            items: changes.filter { !$0.deleted }, tombstones: changes.filter(\.deleted),
+            weddingDate: weddingDate
+        )
+    }
+
+    /// Every item and tombstone.
+    var allChanges: [ItemChange] { items + tombstones + (changes ?? []) }
+
+    private enum CodingKeys: String, CodingKey { case group, epoch, roster, items, tombstones, weddingDate, changes }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         group = try c.decode(GroupRecord.self, forKey: .group)
         epoch = try c.decode(Int.self, forKey: .epoch)
         roster = try c.decode([Member].self, forKey: .roster)
-        changes = try c.decode([ItemChange].self, forKey: .changes)
+        items = try c.decodeIfPresent([ItemChange].self, forKey: .items) ?? []
+        tombstones = try c.decodeIfPresent([ItemChange].self, forKey: .tombstones) ?? []
         weddingDate = try c.decodeIfPresent(WeddingDateValue.self, forKey: .weddingDate)
-        part = try c.decodeIfPresent(Int.self, forKey: .part) ?? 1
-        parts = try c.decodeIfPresent(Int.self, forKey: .parts) ?? 1
+        changes = try c.decodeIfPresent([ItemChange].self, forKey: .changes)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -511,10 +532,34 @@ nonisolated struct SnapshotPayload: Codable, Equatable, Sendable {
         try c.encode(group, forKey: .group)
         try c.encode(epoch, forKey: .epoch)
         try c.encode(roster, forKey: .roster)
-        try c.encode(changes, forKey: .changes)
+        try c.encode(items, forKey: .items)
+        try c.encode(tombstones, forKey: .tombstones)
         try c.encodeIfPresent(weddingDate, forKey: .weddingDate)
-        try c.encode(part, forKey: .part)
-        try c.encode(parts, forKey: .parts)
+        try c.encodeIfPresent(changes, forKey: .changes)
+    }
+}
+
+/// A partner restored a team cloud backup (SRS R11.7f): every member loads
+/// team cloud `version`, which replaces their plan.
+nonisolated struct RestorePayload: Codable, Equatable, Sendable {
+    static let type = "restore"
+
+    /// The backup's day, e.g. "2026-12-17", to show.
+    var day: String
+    var version: Int64
+
+    init(day: String, version: Int64) {
+        self.day = day
+        self.version = version
+    }
+
+    private enum CodingKeys: String, CodingKey { case day, version }
+
+    func encode(to encoder: Encoder) throws {
+        try encodeType(Self.type, to: encoder)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(day, forKey: .day)
+        try c.encode(version, forKey: .version)
     }
 }
 
@@ -709,27 +754,23 @@ nonisolated struct Keyring: Codable, Equatable, Sendable {
     var identity: Identity
     /// `I`, which sets the account's personal inbox.
     var inboxSecret: String
-    /// Encrypts the account's cloud backups (SRS R11.7h).
-    var backupKey: String
     /// One entry per team the account is in; at most one for now (S10).
     var teams: [KeyringTeam]
 
-    init(version: Int = 1, identity: Identity, inboxSecret: String, backupKey: String, teams: [KeyringTeam] = []) {
+    init(version: Int = 1, identity: Identity, inboxSecret: String, teams: [KeyringTeam] = []) {
         self.version = version
         self.identity = identity
         self.inboxSecret = inboxSecret
-        self.backupKey = backupKey
         self.teams = teams
     }
 
-    private enum CodingKeys: String, CodingKey { case version, identity, inboxSecret, backupKey, teams }
+    private enum CodingKeys: String, CodingKey { case version, identity, inboxSecret, teams }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
         identity = try c.decode(Identity.self, forKey: .identity)
         inboxSecret = try c.decode(String.self, forKey: .inboxSecret)
-        backupKey = try c.decode(String.self, forKey: .backupKey)
         teams = try c.decodeIfPresent([KeyringTeam].self, forKey: .teams) ?? []
     }
 
@@ -759,7 +800,8 @@ nonisolated struct Keyring: Codable, Equatable, Sendable {
         return copy
     }
 
-    /// A new account's keyring: new identity keys, inbox secret and backup key.
+    /// A new account's keyring: new identity keys and inbox secret. There is
+    /// no backup key: the team's plan is in its team cloud (SRS R11.7).
     static func generate() -> Keyring {
         let signing = GroupCrypto.newKeyPair()
         let agreement = GroupCrypto.newKeyPair()
@@ -770,8 +812,7 @@ nonisolated struct Keyring: Codable, Equatable, Sendable {
                 signingPub: GroupCrypto.b64(signing.publicDER),
                 agreementPub: GroupCrypto.b64(agreement.publicDER)
             ),
-            inboxSecret: GroupCrypto.b64(GroupCrypto.randomBytes(secretBytes)),
-            backupKey: GroupCrypto.b64(GroupCrypto.randomBytes(secretBytes))
+            inboxSecret: GroupCrypto.b64(GroupCrypto.randomBytes(secretBytes))
         )
     }
 }
@@ -793,12 +834,16 @@ nonisolated struct KeyringTeam: Codable, Equatable, Sendable {
     /// `G` for `epoch`; nil for a vendor.
     var secret: String?
     var epoch: Int
+    /// On a partner's account, earlier group secrets with their epoch's
+    /// roster, kept while a team cloud backup from that epoch exists, so it
+    /// can still be restored (SRS R11.7g).
+    var earlierSecrets: [EarlierSecret]
     /// Each vendor account's `V`, by its member id.
     var vendorSecrets: [String: String]
 
     init(
         group: GroupRecord, server: String?, role: Role, memberId: String,
-        secret: String?, epoch: Int, vendorSecrets: [String: String] = [:]
+        secret: String?, epoch: Int, earlierSecrets: [EarlierSecret] = [], vendorSecrets: [String: String] = [:]
     ) {
         self.group = group
         self.server = server
@@ -806,10 +851,11 @@ nonisolated struct KeyringTeam: Codable, Equatable, Sendable {
         self.memberId = memberId
         self.secret = secret
         self.epoch = epoch
+        self.earlierSecrets = earlierSecrets
         self.vendorSecrets = vendorSecrets
     }
 
-    private enum CodingKeys: String, CodingKey { case group, server, role, memberId, secret, epoch, vendorSecrets }
+    private enum CodingKeys: String, CodingKey { case group, server, role, memberId, secret, epoch, earlierSecrets, vendorSecrets }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -819,6 +865,14 @@ nonisolated struct KeyringTeam: Codable, Equatable, Sendable {
         memberId = try c.decode(String.self, forKey: .memberId)
         secret = try c.decodeIfPresent(String.self, forKey: .secret)
         epoch = try c.decodeIfPresent(Int.self, forKey: .epoch) ?? 1
+        earlierSecrets = try c.decodeIfPresent([EarlierSecret].self, forKey: .earlierSecrets) ?? []
         vendorSecrets = try c.decodeIfPresent([String: String].self, forKey: .vendorSecrets) ?? [:]
     }
+}
+
+/// An earlier epoch's group secret and roster, for restoring a backup from it (SRS R11.7g).
+nonisolated struct EarlierSecret: Codable, Equatable, Sendable {
+    var epoch: Int
+    var secret: String
+    var roster: [Member]
 }

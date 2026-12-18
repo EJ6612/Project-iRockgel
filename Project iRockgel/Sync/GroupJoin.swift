@@ -202,7 +202,9 @@ nonisolated enum GroupJoin {
             epoch: welcome.epoch,
             roster: welcome.roster,
             groupReader: welcome.reader,
-            inboxReader: pending.inboxReader
+            inboxReader: pending.inboxReader,
+            // The plan comes from the team cloud (SRS R11.7c).
+            more: GroupState.More(cloudToLoad: true)
         )
     }
 }

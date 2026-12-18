@@ -82,17 +82,18 @@ final class TeamManager {
         return made
     }
 
-    private var isInLiveTeam: Bool {
+    /// True while this phone is in a wedding team it hasn't been removed from.
+    var inTeam: Bool {
         guard let group else { return false }
         return !group.removed
     }
 
     private func planSaved() {
-        guard isInLiveTeam, !plan.isApplying else { return }
+        guard inTeam, !plan.isApplying else { return }
         scanSoon?.cancel()
         scanSoon = Task {
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled, isInLiveTeam, !plan.isApplying else { return }
+            guard !Task.isCancelled, inTeam, !plan.isApplying else { return }
             plan.scan()
         }
     }
@@ -109,18 +110,44 @@ final class TeamManager {
         pendingJoin = pending
     }
 
+    // The team is gone from this phone: no more Wi-Fi syncs with it, and its envelopes go.
     private func clearGroup() {
+        teamWifi.stop()
         saveGroup(nil)
         client = nil
+        EnvelopeLog(directory: Self.logDirectory).clear()
     }
 
     private func clientFor(_ state: GroupState) -> GroupClient {
         if let client, client.state.myId == state.myId, client.state.group == state.group {
             return client
         }
-        let made = GroupClient(state) { [weak self] next in self?.saveGroup(next) }
+        let made = GroupClient(state, save: { [weak self] next in self?.saveGroup(next) }, log: logFor(state))
         client = made
         return made
+    }
+
+    // The envelope log ("The log") of this phone's team, kept on this phone
+    // only, out of iCloud backups. A new team starts with an empty one.
+    private static var logDirectory: URL {
+        var url = URL.applicationSupportDirectory.appending(path: "group-log", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        return url
+    }
+
+    private func logFor(_ state: GroupState) -> EnvelopeLog {
+        let directory = Self.logDirectory
+        let team = "\(state.group.server ?? "")|\(state.group.createdAt)|\(state.myId)"
+        let marker = directory.appending(path: "team")
+        let log = EnvelopeLog(directory: directory)
+        if (try? String(contentsOf: marker, encoding: .utf8)) != team {
+            log.clear()
+            try? team.write(to: marker, atomically: true, encoding: .utf8)
+        }
+        return log
     }
 
     private func currentClient() -> GroupClient? {
@@ -181,7 +208,7 @@ final class TeamManager {
         guard group == nil else { return }
         guard let account = accounts.account else { throw SharingProblem("Sign in or create an account first.") }
         try await checkServer(account.server)
-        // This phone's plan so far reaches joiners in their snapshot.
+        // This phone's plan so far reaches joiners in the team cloud.
         let upToSeq = plan.localChanges(afterSeq: Int64.max).upToSeq
         let state = try await GroupClient.createServerGroup(account: account, name: plan.myName(), sentUpToSeq: upToSeq)
         saveGroup(state)
@@ -343,7 +370,7 @@ final class TeamManager {
             savePendingJoin(nil)
             try await GroupJoin.confirm(pending)
             try await keepInKeyring()
-            // The snapshot is waiting in the member's inbox.
+            // The plan comes from the team cloud.
             try await syncOnce()
         }
     }
@@ -359,8 +386,94 @@ final class TeamManager {
 
     // MARK: Syncing (SRS R11.4)
 
+    /// Syncs with the server. Where it can't be reached, such as at a venue
+    /// with no signal, the team's phones on the same Wi-Fi sync instead
+    /// (SRS R13.3b).
     func syncNow() async {
-        await step { try await syncOnce() }
+        var offline = false
+        await step {
+            do {
+                try await syncOnce()
+            } catch let error as URLError where !isCertificateProblem(error) {
+                // A server that answered, or a signed-out device, isn't a reason to try Wi-Fi.
+                offline = true
+            }
+        }
+        if offline {
+            lastSyncChanges = nil
+            syncOverWifi(offline: true)
+        }
+    }
+
+    // MARK: Wi-Fi sync with the team (SRS R13), no pairing
+
+    private let teamWifi = TeamWifiSync()
+
+    /// What a Wi-Fi sync with the team is doing.
+    var wifiStatus: TeamWifiStatus { teamWifi.status }
+
+    /// Looks for the team's phones on this Wi-Fi for up to a minute, and
+    /// syncs with each that is syncing too (SRS R13.3). The others tap Sync
+    /// over Wi-Fi, or Sync Now with no signal, at about the same time.
+    func syncOverWifi(offline: Bool = false) {
+        guard let client = currentClient(), !client.state.removed else { return }
+        teamWifi.start(client: client, plan: plan, offline: offline) { [weak self] result in
+            guard let self, case .done(_, let applied, _, _, _) = result else { return }
+            // A new group secret received over Wi-Fi goes into the keyring, once the server can be reached.
+            await steps.run { try? await keepInKeyring() }
+            if applied > 0 { lastSyncChanges = applied }
+        }
+    }
+
+    func stopWifiSync() {
+        teamWifi.stop()
+    }
+
+    func dismissWifiResult() {
+        teamWifi.dismiss()
+    }
+
+    // MARK: The team cloud's backups (SRS R11.7f, R11.7g)
+
+    /// One of the team cloud's daily backups, and whether this phone has the key to open it.
+    struct TeamBackup: Identifiable, Equatable {
+        var backup: CloudAPI.CloudBackup
+        var canOpen: Bool
+        var id: String { backup.id }
+    }
+
+    /// The team cloud's backups, newest first; empty with no team or none
+    /// yet. Throws if the server can't be reached.
+    func cloudBackups() async throws -> [TeamBackup] {
+        guard let client = currentClient(), !client.state.removed, !client.state.roster.isEmpty else { return [] }
+        return try await client.cloudBackups().map { TeamBackup(backup: $0, canOpen: client.canOpen($0)) }
+    }
+
+    /// True if this phone's member may restore a backup for the team: partners only (SRS R11.7f).
+    var canRestoreBackups: Bool {
+        guard let group, !group.removed else { return false }
+        return group.role == .partner
+    }
+
+    /// Restores `backup` for the whole team (SRS R11.7f), after the user
+    /// confirmed. Problems show as the team's problem.
+    ///
+    /// - Returns: true if it was restored.
+    @discardableResult
+    func restoreBackup(_ backup: CloudAPI.CloudBackup) async -> Bool {
+        let ok = await step {
+            guard let client = currentClient() else { throw SharingProblem("Join a wedding team first.") }
+            try await client.restoreBackup(backup, plan: plan)
+            try await keepInKeyring()
+        }
+        if ok { notice = "The plan was restored from the backup of \(backup.day) for the whole team." }
+        return ok
+    }
+
+    // Says once that a partner restored the plan from a backup.
+    private func noticeRestore() async {
+        guard let day = await currentClient()?.takeRestoredDay() else { return }
+        notice = "A partner restored the plan from the backup of \(day)."
     }
 
     private func syncOnce() async throws {
@@ -373,6 +486,7 @@ final class TeamManager {
             throw DeviceSignedOut()
         }
         lastSyncChanges = result.applied
+        await noticeRestore()
         try await keepInKeyring()
     }
 
@@ -385,6 +499,7 @@ final class TeamManager {
         return await steps.run {
             do {
                 _ = try await currentClient()?.sync(plan: plan)
+                await noticeRestore()
                 try await keepInKeyring()
                 return true
             } catch is DeviceSignedOut {
@@ -411,7 +526,12 @@ final class TeamManager {
         let state = client.state
         guard let accountId = state.accountId, accountId == account.accountId, !state.removed else { return }
         let inKeyring = account.keyring.team(server: state.group.server, memberID: state.myId)
-        if !state.inKeyring || inKeyring == nil || inKeyring!.epoch < state.epoch || inKeyring!.role != state.role {
+        // A partner's earlier secrets go into the keyring too (SRS R11.7g).
+        let earlierDiffer = state.role == .partner && inKeyring.map {
+            Set($0.earlierSecrets.map(\.epoch)) != Set(state.earlierSecrets.map(\.epoch))
+        } == true
+        if !state.inKeyring || inKeyring == nil || inKeyring!.epoch < state.epoch || inKeyring!.role != state.role ||
+            (inKeyring!.epoch == state.epoch && earlierDiffer) {
             if state.inKeyring && inKeyring == nil {
                 // Taken out of the keyring: check the server's copy before writing it back.
                 let fresh = try await Accounts.refreshKeyring(account)
@@ -449,7 +569,7 @@ final class TeamManager {
 
     /// After signing in: a team the account is already in comes to this
     /// device ("Signing in on a new device", SRS R12.4b). It tells the team,
-    /// and the plan follows in a snapshot.
+    /// and loads the plan from the team cloud.
     func adoptKeyring(_ account: AccountState) async {
         await steps.run {
             guard group == nil, pendingJoin == nil,
@@ -569,7 +689,7 @@ final class TeamManager {
 
     /// The wedding day while in a team, or nil: when to sync in the background.
     var backgroundSyncDay: Date? {
-        guard isInLiveTeam else { return nil }
+        guard inTeam else { return nil }
         return DayText.date(from: UserDefaults.standard.string(forKey: StorageKeys.weddingDate) ?? "")
     }
 
@@ -598,6 +718,13 @@ final class TeamManager {
             return "Update Rockgel to keep syncing."
         case is DeviceSignedOut:
             return "This phone was signed out of your account. The plan stays on this phone."
+        case let error as CloudRestoreError:
+            switch error.reason {
+            case .noKey:
+                return "This phone no longer has the key for that backup. It's from before someone left the team."
+            case .unreadable:
+                return "That backup couldn't be read or checked, so the plan wasn't changed."
+            }
         case is GroupMailboxGone:
             return "The team is no longer on the server."
         case let error as ServerError:

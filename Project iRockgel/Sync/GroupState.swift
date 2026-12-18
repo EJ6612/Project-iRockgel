@@ -65,6 +65,105 @@ nonisolated struct GroupState: Codable, Equatable, Sendable {
     /// syncing. `endReason` says why.
     var removed = false
     var endReason: EndReason?
+    /// The fields added with the team cloud and Wi-Fi sync, kept apart so a
+    /// state saved by an older version of the app still reads. Use the
+    /// properties below.
+    var more: More?
+
+    /// The team cloud version this device last read or wrote, the base of its
+    /// next update (SRS R11.7b); 0 for none yet.
+    var cloudVersion: Int64 {
+        get { more?.cloudVersion ?? 0 }
+        set { change { $0.cloudVersion = newValue } }
+    }
+
+    /// This device sent changes the team cloud doesn't have yet: it updates
+    /// it at its next sync.
+    var cloudPending: Bool {
+        get { more?.cloudPending ?? false }
+        set { change { $0.cloudPending = newValue } }
+    }
+
+    /// The plan is to be loaded from the team cloud: after joining, signing
+    /// in, a new epoch, or missed messages (SRS R11.7c).
+    var cloudToLoad: Bool {
+        get { more?.cloudToLoad ?? false }
+        set { change { $0.cloudToLoad = newValue } }
+    }
+
+    /// On a partner's device, the earlier epochs' secrets that a team cloud
+    /// backup still needs (SRS R11.7g).
+    var earlierSecrets: [EarlierSecret] {
+        get { more?.earlierSecrets ?? [] }
+        set { change { $0.earlierSecrets = newValue } }
+    }
+
+    /// When `earlierSecrets` was last checked against the backups.
+    var earlierCheckedAt: Int64 {
+        get { more?.earlierCheckedAt ?? 0 }
+        set { change { $0.earlierCheckedAt = newValue } }
+    }
+
+    /// The day of the backup a partner last restored, to tell the user; nil once seen.
+    var restoredDay: String? {
+        get { more?.restoredDay }
+        set { change { $0.restoredDay = newValue } }
+    }
+
+    /// The largest stamp applied from the group, sent in a Wi-Fi `hello`.
+    var lastSeen: Stamp? {
+        get { more?.lastSeen }
+        set { change { $0.lastSeen = newValue } }
+    }
+
+    /// `G` of the epoch before this one, kept for 30 days after a new one
+    /// (`previousUntil`) to find, over Wi-Fi, members who missed it, and pass
+    /// it on from `rekeyBundle` (SRS R13.5c).
+    var previousSecret: String? {
+        get { more?.previousSecret }
+        set { change { $0.previousSecret = newValue } }
+    }
+
+    var previousUntil: Int64 {
+        get { more?.previousUntil ?? 0 }
+        set { change { $0.previousUntil = newValue } }
+    }
+
+    /// The rekey bundle of the current epoch, passed on over Wi-Fi.
+    var rekeyBundle: RekeyBundlePayload? {
+        get { more?.rekeyBundle }
+        set { change { $0.rekeyBundle = newValue } }
+    }
+
+    /// After a new epoch, this phone's open invites are still to be told to
+    /// the group again, and the inbox send key replaced: done at the next
+    /// online sync (a new epoch can arrive over Wi-Fi).
+    var rekeyFollowUp: Bool {
+        get { more?.rekeyFollowUp ?? false }
+        set { change { $0.rekeyFollowUp = newValue } }
+    }
+
+    private mutating func change(_ body: (inout More) -> Void) {
+        var value = more ?? More()
+        body(&value)
+        more = value
+    }
+
+    /// See `more`. Every field is optional, so it reads whatever a later
+    /// version adds or leaves out.
+    struct More: Codable, Equatable, Sendable {
+        var cloudVersion: Int64?
+        var cloudPending: Bool?
+        var cloudToLoad: Bool?
+        var earlierSecrets: [EarlierSecret]?
+        var earlierCheckedAt: Int64?
+        var restoredDay: String?
+        var lastSeen: Stamp?
+        var previousSecret: String?
+        var previousUntil: Int64?
+        var rekeyBundle: RekeyBundlePayload?
+        var rekeyFollowUp: Bool?
+    }
 
     var me: Member? { roster.first { $0.id == myId } }
 
@@ -111,7 +210,16 @@ nonisolated struct GroupState: Codable, Equatable, Sendable {
 
     /// This team as the account's keyring holds it.
     var keyringTeam: KeyringTeam {
-        KeyringTeam(group: group, server: group.server, role: role, memberId: myId, secret: groupSecret, epoch: epoch)
+        KeyringTeam(
+            group: group, server: group.server, role: role, memberId: myId, secret: groupSecret, epoch: epoch,
+            earlierSecrets: role == .partner ? earlierSecrets : []
+        )
+    }
+
+    /// The previous epoch's secret, while it is still looked for over Wi-Fi.
+    func previous(now: Int64) -> GroupSecret? {
+        guard previousUntil > now else { return nil }
+        return previousSecret.flatMap { try? GroupSecret(GroupCrypto.unb64($0, length: secretBytes)) }
     }
 }
 
@@ -151,8 +259,53 @@ nonisolated struct PendingRemoval: Codable, Equatable, Sendable {
     var rekeys: [String: String] = [:]
     /// This phone has moved to the new epoch.
     var switched = false
-    /// The snapshot and rekey bundle are on the new mailbox.
+    /// The team cloud, for the new epoch, is on the new mailbox.
+    var cloudUploaded = false
+    /// The old mailbox's team cloud backups are moved to the new one.
+    var cloudMoved = false
+    /// The rekey bundle is on the new mailbox.
     var announced = false
+}
+
+nonisolated extension PendingRemoval {
+    private enum CodingKeys: String, CodingKey {
+        case removed, oldSecret, secret, epoch, roster, readers, created, rekeys, switched, cloudUploaded, cloudMoved,
+             announced
+    }
+
+    // Written here, not synthesized, so a removal saved by an older version
+    // of the app (with no cloud steps) still reads.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        removed = try c.decode([String].self, forKey: .removed)
+        oldSecret = try c.decode(String.self, forKey: .oldSecret)
+        secret = try c.decode(String.self, forKey: .secret)
+        epoch = try c.decode(Int.self, forKey: .epoch)
+        roster = try c.decode([Member].self, forKey: .roster)
+        readers = try c.decode([String: [String: String]].self, forKey: .readers)
+        created = try c.decodeIfPresent(Bool.self, forKey: .created) ?? false
+        rekeys = try c.decodeIfPresent([String: String].self, forKey: .rekeys) ?? [:]
+        switched = try c.decodeIfPresent(Bool.self, forKey: .switched) ?? false
+        cloudUploaded = try c.decodeIfPresent(Bool.self, forKey: .cloudUploaded) ?? false
+        cloudMoved = try c.decodeIfPresent(Bool.self, forKey: .cloudMoved) ?? false
+        announced = try c.decodeIfPresent(Bool.self, forKey: .announced) ?? false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(removed, forKey: .removed)
+        try c.encode(oldSecret, forKey: .oldSecret)
+        try c.encode(secret, forKey: .secret)
+        try c.encode(epoch, forKey: .epoch)
+        try c.encode(roster, forKey: .roster)
+        try c.encode(readers, forKey: .readers)
+        try c.encode(created, forKey: .created)
+        try c.encode(rekeys, forKey: .rekeys)
+        try c.encode(switched, forKey: .switched)
+        try c.encode(cloudUploaded, forKey: .cloudUploaded)
+        try c.encode(cloudMoved, forKey: .cloudMoved)
+        try c.encode(announced, forKey: .announced)
+    }
 }
 
 /// An open invite, counted toward the role limits until it closes or expires (SRS R11.1b).
@@ -230,7 +383,7 @@ protocol PlanData: AnyObject {
     /// current wedding date.
     func localChanges(afterSeq: Int64) -> LocalChanges
 
-    /// The whole plan, for a snapshot.
+    /// The whole plan, with its tombstones: for the team cloud and Wi-Fi snapshots.
     func snapshot() -> LocalChanges
 
     /// Saves the changes that are newer than this phone's version of each

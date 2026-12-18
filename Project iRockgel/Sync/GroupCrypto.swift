@@ -149,6 +149,30 @@ nonisolated enum GroupCrypto {
         }
     }
 
+    /// AES-256-GCM with a given 12-byte `nonce`: `ciphertext || tag`. For
+    /// Wi-Fi frames, whose nonces are counters ("Connection").
+    static func gcmSeal(key: Data, nonce: Data, plaintext: Data, aad: Data) throws -> Data {
+        let box = try AES.GCM.seal(
+            plaintext, using: SymmetricKey(data: key), nonce: try AES.GCM.Nonce(data: nonce), authenticating: aad
+        )
+        return box.ciphertext + box.tag
+    }
+
+    /// Reverses `gcmSeal(key:nonce:plaintext:aad:)`.
+    ///
+    /// - Throws: `GroupProtocolError` if it doesn't decrypt.
+    static func gcmOpen(key: Data, nonce: Data, sealed: Data, aad: Data) throws -> Data {
+        do {
+            guard sealed.count >= tagLength else { throw GroupProtocolError.invalid("Too short") }
+            let box = try AES.GCM.SealedBox(
+                nonce: try AES.GCM.Nonce(data: nonce), ciphertext: sealed.dropLast(tagLength), tag: sealed.suffix(tagLength)
+            )
+            return try AES.GCM.open(box, using: SymmetricKey(data: key), authenticating: aad)
+        } catch {
+            throw GroupProtocolError.invalid("Doesn't decrypt")
+        }
+    }
+
     // MARK: Sealing to one phone
 
     /// Encrypts `plaintext` so only the holder of `recipientPublicDER`'s
@@ -258,6 +282,12 @@ nonisolated struct GroupSecret {
         mailboxID = GroupCrypto.derive(bytes, "rockgel/group/mailbox")
         encryptKey = GroupCrypto.derive(bytes, "rockgel/group/encrypt")
     }
+
+    /// Encrypts the team cloud ("The team cloud", SRS R11.7).
+    var cloudKey: Data { GroupCrypto.derive(bytes, "rockgel/group/cloud") }
+
+    /// `groupWifi`: the key of the group's Wi-Fi tag and connections (SRS R13).
+    var wifiKey: Data { GroupCrypto.derive(bytes, "rockgel/wifi/group") }
 
     static func generate() -> GroupSecret {
         // A fresh secret always has the right length.

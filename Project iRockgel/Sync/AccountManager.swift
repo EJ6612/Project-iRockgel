@@ -446,8 +446,6 @@ final class AccountManager {
     private func forget(_ message: String) async {
         await teams.forgetAccountTeam()
         save(nil)
-        // Cloud backup needs the account (SRS R11.7a): it stops with it.
-        CloudBackup.turnOff()
         info = nil
         approvals = []
         waitingCode = nil

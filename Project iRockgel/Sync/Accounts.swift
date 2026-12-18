@@ -38,11 +38,6 @@ nonisolated struct AccountState: Codable, Equatable, Sendable {
     var accountKeyBytes: Data {
         get throws { try GroupCrypto.unb64(accountKey, length: secretBytes) }
     }
-
-    /// The account's backup key, which encrypts its cloud backups (SRS R11.7h).
-    var backupKey: Data {
-        get throws { try GroupCrypto.unb64(keyring.backupKey, length: secretBytes) }
-    }
 }
 
 /// A device's new secrets, made before it signs in: the device secret and
