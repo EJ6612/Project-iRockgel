@@ -58,7 +58,6 @@ struct RootView: View {
                 await TeamManager.shared.onAppVisible()
                 guard hasCompleteProfile else { return }
                 await AutoBackup.runIfDue(in: modelContext)
-                await CloudBackup.runIfDue(in: modelContext)
                 BackgroundWork.scheduleNext()
             }
         }

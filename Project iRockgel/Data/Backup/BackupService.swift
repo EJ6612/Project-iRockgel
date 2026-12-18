@@ -109,13 +109,11 @@ enum BackupService {
     ///
     /// A typed code that works becomes this phone's code (SRS R10.5c).
     ///
-    /// - Parameter accountKey: the signed-in account's backup key, for a
-    ///   cloud backup.
     /// - Throws: `RestoreProblem.wrongRecoveryCode` when a code is needed.
-    static func decode(_ backup: OpenedBackup, typedCode: String?, accountKey: Data? = nil) async throws -> BackupData {
+    static func decode(_ backup: OpenedBackup, typedCode: String?) async throws -> BackupData {
         let code = typedCode ?? RecoveryCodeStore.read()
         let data = try await Task.detached(priority: .userInitiated) {
-            try backup.decode(recoveryCode: code, accountKey: accountKey)
+            try backup.decode(recoveryCode: code)
         }.value
         if let typedCode, backup.isEncrypted, !backup.needsAccountKey {
             RecoveryCodeStore.save(typedCode)

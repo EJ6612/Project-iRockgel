@@ -14,7 +14,8 @@ nonisolated enum RestoreProblem: Error, Equatable {
     case newerVersion
     /// The backup is encrypted and the recovery code is missing or wrong.
     case wrongRecoveryCode
-    /// A cloud backup the signed-in account's backup key doesn't open.
+    /// A cloud backup from an older version, encrypted with an account
+    /// backup key that no longer exists.
     case wrongAccount
     /// The file is a backup but parts of it are missing or broken.
     case damaged
@@ -29,7 +30,7 @@ nonisolated enum RestoreProblem: Error, Equatable {
         case .wrongRecoveryCode:
             "Wrong recovery code. Nothing was changed."
         case .wrongAccount:
-            "This is a cloud backup of another account. Sign in to that account to restore it. Nothing was changed."
+            "This is a cloud backup from an older version of \(AppInfo.name), which can't be restored. Nothing was changed."
         case .damaged:
             "This backup is damaged and can't be restored. Nothing was changed."
         }

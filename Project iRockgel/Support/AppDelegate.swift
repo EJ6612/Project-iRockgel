@@ -16,7 +16,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        forgetOldSettings()
         return true
+    }
+
+    /// Drops the settings of the account cloud backup of earlier versions,
+    /// which the wedding team's cloud replaced (SRS R11.7).
+    private func forgetOldSettings() {
+        let defaults = UserDefaults.standard
+        for key in ["cloud_backup_on", "cloud_backup_frequency", "last_cloud_backup", "last_cloud_backup_failed"] {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     /// Shows reminders even while the app is open. Without this, iOS hides

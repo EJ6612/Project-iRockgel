@@ -228,9 +228,8 @@ private struct InGroupSections: View {
             Text("Waiting for your wedding plan")
                 .font(.headline)
             Text(
-                "Your plan comes from your partner's phone, or another phone you're signed in on. It arrives once "
-                    + "Rockgel is open on one of them. If you turned on cloud backup, you can restore it instead, "
-                    + "under Profile, Backup & Restore."
+                "Your plan comes from your team's cloud on the server, once a phone that has it has synced: your "
+                    + "partner's, or another phone you're signed in on. It arrives once Rockgel is open on one of them."
             )
             Button("Check Now") { Task { await teams.syncNow() } }
                 .disabled(teams.isBusy)
@@ -262,6 +261,7 @@ private struct InGroupSections: View {
         }
 
         OnlineSyncSection(group: group)
+        WifiSyncSection(waiting: group.roster.isEmpty)
 
         Section("People") {
             ForEach(group.roster.sorted { $0.role.sortOrder < $1.role.sortOrder }) { member in
@@ -390,6 +390,86 @@ private struct OnlineSyncSection: View {
     }
 }
 
+/// Wi-Fi sync with the team's phones nearby, with no server and no pairing
+/// (SRS R13), e.g. at a venue with no signal.
+private struct WifiSyncSection: View {
+    let waiting: Bool
+
+    private let teams = TeamManager.shared
+
+    var body: some View {
+        Section {
+            switch teams.wifiStatus {
+            case .searching(_, let synced, _, let offline):
+                if offline {
+                    Text("Couldn't reach the server, so this phone is syncing with your team's phones on this Wi-Fi.")
+                }
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text(
+                        synced.isEmpty ? "Looking for your team's phones on this Wi-Fi…"
+                            : "Synced with \(namesList(synced)). Looking for the others…"
+                    )
+                }
+                Button("Stop") { teams.stopWifiSync() }
+            case .done(let synced, let applied, let updateNeeded, let movedEpoch, let offline):
+                Text(doneText(synced: synced, applied: applied, updateNeeded: updateNeeded, movedEpoch: movedEpoch, offline: offline))
+                    .foregroundStyle(synced.isEmpty && !movedEpoch ? Color.red : Color.primary)
+                if !synced.isEmpty && updateNeeded {
+                    Text("A phone in your team has a newer version of Rockgel. Update Rockgel on both phones.")
+                        .foregroundStyle(.red)
+                }
+                Button("OK") { teams.dismissWifiResult() }
+            case .failed(let message):
+                Text(message)
+                    .foregroundStyle(.red)
+                Button("OK") { teams.dismissWifiResult() }
+            case .idle:
+                EmptyView()
+            }
+            Button {
+                teams.syncOverWifi()
+            } label: {
+                Label("Sync over Wi-Fi", systemImage: "wifi")
+            }
+            .disabled(isSearching || waiting)
+        } header: {
+            Text("Over Local Wi-Fi")
+        } footer: {
+            Text(
+                "Your team's phones on the same Wi-Fi sync straight with each other, encrypted, with no server and "
+                    + "no pairing, e.g. at a venue with no signal. Tap Sync over Wi-Fi on each phone at about the same "
+                    + "time. When the server can't be reached, Sync Now does this by itself."
+            )
+        }
+    }
+
+    private var isSearching: Bool {
+        if case .searching = teams.wifiStatus { return true }
+        return false
+    }
+
+    private func doneText(synced: [String], applied: Int, updateNeeded: Bool, movedEpoch: Bool, offline: Bool) -> String {
+        if !synced.isEmpty {
+            let changes = applied == 0 ? "You're up to date." : applied == 1 ? "1 change received." : "\(applied) changes received."
+            return "Synced with \(namesList(synced)) over Wi-Fi. " + changes
+        }
+        if updateNeeded { return "A phone in your team has a newer version of Rockgel. Update Rockgel on both phones." }
+        if movedEpoch { return "This phone got your team's new key. Tap Sync over Wi-Fi again to sync." }
+        if offline { return "Couldn't reach the server, and no phones from your team were found on this Wi-Fi." }
+        return "No phones from your team were found. Check that they're on the same Wi-Fi and tap Sync over Wi-Fi on them too."
+    }
+}
+
+/// "Sam", "Sam and Alex", "Sam, Alex and Jo".
+private func namesList(_ names: [String]) -> String {
+    switch names.count {
+    case 0: ""
+    case 1: names[0]
+    default: names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
+    }
+}
+
 /// One of this phone's invites: its link to share, or a request to approve
 /// after comparing the code (SRS R11.2d).
 private struct InviteRow: View {
@@ -503,7 +583,7 @@ struct StartAgainSheet: View {
     private func explanation(nobodyElse: Bool) -> String {
         guard partner else { return "This phone leaves the team. Ask the couple for a new invite." }
         return "Starting again gives you a new team on this phone, with the plan as it is on this phone: restore a "
-            + "cloud backup first if you have one. "
+            + "backup file first if you have one. "
             + (nobodyElse ? "The old one is deleted from the server."
                 : "Invite the others to it. Anyone who still has the old team can remove you from it.")
     }

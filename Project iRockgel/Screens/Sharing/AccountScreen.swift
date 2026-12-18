@@ -10,7 +10,7 @@ import UIKit
 /// R11.11), approvals, devices, the password and recovery code, signing out
 /// and deleting it.
 struct AccountScreen: View {
-    /// Opens Backup & Restore, for cloud backup.
+    /// Opens Backup & Restore, for a backup file while not in a team.
     var onOpenBackup: (() -> Void)?
     /// The page's title, e.g. "Sign In" during setup.
     var title = "Account"
@@ -196,7 +196,7 @@ private struct ChooseServerSheet: View {
             Form {
                 Section {
                     Text(
-                        "Your account, your team's sync and your cloud backups are all on one server. If you or "
+                        "Your account, your team's sync and your team's cloud are all on one server. If you or "
                             + "someone you trust runs a Rockgel server, you can use it instead of \(defaultName): "
                             + "Rockgel then doesn't contact \(defaultName) at all."
                     )
@@ -361,7 +361,7 @@ private enum PasswordAsk: Identifiable {
         case .newRecoveryCode:
             "Your old recovery code stops working."
         case .delete:
-            "Your account, its backups and its place in your wedding team are deleted from the server at once, "
+            "Your account and its place in your wedding team are deleted from the server at once, "
                 + "on every device. This can't be undone. The plan stays on your phones."
         }
     }
@@ -404,15 +404,15 @@ private struct SignedInSections: View {
             .accessibilityElement(children: .combine)
         }
 
-        if !CloudBackup.isOn {
+        if !TeamManager.shared.inTeam {
             Section("Your Plan Isn't in Your Account") {
                 Text(
-                    "Your account keeps your place in your wedding team, not your plan. On a new phone, signing in "
-                        + "gets the plan only from another phone in your team. Turn on cloud backup to keep a copy you "
-                        + "can restore on any phone."
+                    "Your account keeps your place in a wedding team, not your plan. Start or join a wedding team: "
+                        + "its server keeps the team's plan, encrypted, for any phone you sign in on. Until then, "
+                        + "keep a backup file somewhere safe."
                 )
                 if let onOpenBackup {
-                    Button("Set Up Cloud Backup", action: onOpenBackup)
+                    Button("Backup & Restore", action: onOpenBackup)
                 }
             }
         }
@@ -484,7 +484,7 @@ private struct SignedInSections: View {
         } footer: {
             Text(
                 "See your account, devices, sign-ins and teams in a web browser, such as on a computer, and delete "
-                    + "cloud backups or the account there. Sign in with your username and password."
+                    + "the account there. Sign in with your username and password."
             )
         }
 

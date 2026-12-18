@@ -9,7 +9,7 @@ import UIKit
 
 /// Backup & Restore (SRS R10), opened from the Profile tab (SRS R2.7): back
 /// up everything to a .zip file, the recovery code, automatic backups, and
-/// restoring; and, while signed in, cloud backups (SRS R11.7).
+/// restoring; and, in a wedding team, the team cloud's backups (SRS R11.7).
 struct BackupScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -32,11 +32,9 @@ struct BackupScreen: View {
 
     var body: some View {
         Form {
-            // Cloud backup needs an account (SRS R11.7a): signed in, it comes first.
-            if let account = AccountManager.shared.account {
-                CloudBackupSection(account: account) { file, key in
-                    Task { await restorer.open(file: file, accountKey: key) }
-                }
+            // In a wedding team, the team's cloud and its backups come first (SRS R11.7).
+            if let group = TeamManager.shared.group, !group.removed {
+                TeamCloudSection(server: group.server)
             }
             backUpSection
             encryptionSection

@@ -56,17 +56,16 @@ final class BackupRestorer {
             problem = .damaged
             return
         }
-        // A cloud backup saved as a file opens with the signed-in account's key.
-        await open(file: file, accountKey: CloudBackup.accountBackupKey)
+        await open(file: file)
     }
 
-    /// Reads a backup file's contents, e.g. one downloaded from the cloud.
-    func open(file: Data, accountKey: Data? = nil) async {
+    /// Reads a backup file's contents.
+    func open(file: Data) async {
         isWorking = true
         defer { isWorking = false }
         do {
             let backup = try await BackupService.open(file)
-            await decode(backup, typedCode: nil, accountKey: accountKey)
+            await decode(backup, typedCode: nil)
         } catch {
             problem = error as? RestoreProblem ?? .damaged
         }
@@ -77,7 +76,7 @@ final class BackupRestorer {
         guard let backup = backupNeedingCode else { return }
         let code = typedCode
         backupNeedingCode = nil
-        Task { await decode(backup, typedCode: code, accountKey: nil) }
+        Task { await decode(backup, typedCode: code) }
     }
 
     func cancelCode() {
@@ -86,11 +85,11 @@ final class BackupRestorer {
         typedCodeWasWrong = false
     }
 
-    private func decode(_ backup: OpenedBackup, typedCode: String?, accountKey: Data?) async {
+    private func decode(_ backup: OpenedBackup, typedCode: String?) async {
         isWorking = true
         defer { isWorking = false }
         do {
-            let data = try await BackupService.decode(backup, typedCode: typedCode, accountKey: accountKey)
+            let data = try await BackupService.decode(backup, typedCode: typedCode)
             self.typedCode = ""
             typedCodeWasWrong = false
             try await onDecoded(data)

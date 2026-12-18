@@ -17,6 +17,12 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_rockgel-sync._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Rockgel finds your wedding team's phones on the same Wi-Fi to sync the plan with them directly, when you tap Sync over Wi-Fi or the server can't be reached.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

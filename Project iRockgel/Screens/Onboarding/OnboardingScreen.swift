@@ -15,10 +15,8 @@ private enum OnboardingStep: Hashable {
     case waiting
     /// Signing in, or creating an account (SRS R12).
     case account
-    /// Waiting for the team's plan from another phone (SRS R12.4b).
+    /// Waiting for the team's plan from its team cloud (SRS R12.4b, R11.7c).
     case team
-    /// Choosing one of the account's cloud backups (SRS R11.7c).
-    case cloud
 }
 
 /// The setup form shown the first time the app opens (SRS R2.1).
@@ -45,9 +43,8 @@ private enum OnboardingStep: Hashable {
 /// only gives their own name.
 ///
 /// Someone with an account taps "Sign In to Your Account": their account's
-/// team, if any, comes to this phone, and they wait for its plan (SRS
-/// R12.4b). With no team, they're offered the account's cloud backups (SRS
-/// R11.7c).
+/// team, if any, comes to this phone, and its plan comes from the team cloud
+/// (SRS R12.4b, R11.7c). An account with no team goes on to the details page.
 struct OnboardingScreen: View {
     @Environment(\.modelContext) private var modelContext
     @State private var path: [OnboardingStep] = OnboardingScreen.startingPath()
@@ -131,14 +128,7 @@ struct OnboardingScreen: View {
                 case .account:
                     AccountScreen(title: signInForInvite ? "Sign In to Join" : "Sign In")
                 case .team:
-                    TeamPlanPage(
-                        onRestoreFromCloud: { path.append(.cloud) },
-                        onEnterDetails: { path = [.details] }
-                    )
-                case .cloud:
-                    CloudRestorePage(restorer: restorer) {
-                        path = teams.group?.waitsForPlan == true ? [.team] : [.details]
-                    }
+                    TeamPlanPage(onEnterDetails: { path = [.details] })
                 }
             }
         }
@@ -156,7 +146,7 @@ struct OnboardingScreen: View {
                 }
             }
         }
-        // Signed in: back to the invite, or on to the account's team or cloud backups.
+        // Signed in: back to the invite, or on to the account's team or the details.
         .onChange(of: accountReady) { _, ready in
             guard ready, path.last == .account else { return }
             afterSignIn()
@@ -174,7 +164,7 @@ struct OnboardingScreen: View {
         .onChange(of: teams.group?.myId) { _, myId in
             guard myId != nil, let group = teams.group else { return }
             if group.waitsForPlan {
-                if path.last != .team && path.last != .cloud { path = [.team] }
+                if path.last != .team { path = [.team] }
             } else if path.last == .waiting || path.last == .invite {
                 takeTeamDetails()
             }
@@ -194,15 +184,15 @@ struct OnboardingScreen: View {
         }
     }
 
-    /// Signed in: back to the invite, or on to the account's team or cloud backups.
+    /// Signed in: back to the invite, or on to the account's team or the details.
     private func afterSignIn() {
         if signInForInvite {
             if path.last == .account { path.removeLast() }
         } else if teams.group != nil {
             path = [.team]
         } else {
-            // No team: the plan can only come from a cloud backup, if there is one.
-            path = [.cloud]
+            // No team, so no team cloud: the plan starts here.
+            path = [.details]
         }
     }
 
@@ -414,10 +404,9 @@ private struct WaitingPage: View {
     }
 }
 
-/// Waiting for the team's plan from another phone, after signing in (SRS
-/// R12.4b), or restoring a cloud backup instead (SRS R11.7c).
+/// Waiting for the team's plan from its team cloud, after signing in (SRS
+/// R12.4b, R11.7c).
 private struct TeamPlanPage: View {
-    let onRestoreFromCloud: () -> Void
     let onEnterDetails: () -> Void
 
     private let teams = TeamManager.shared
@@ -431,13 +420,12 @@ private struct TeamPlanPage: View {
                     Text("Waiting for your plan…")
                 }
                 Text(
-                    "Your plan comes from your partner's phone, or another phone you're signed in on. It arrives "
-                        + "once \(AppInfo.name) is open on one of them. If you turned on cloud backup, you can restore "
-                        + "your latest backup instead."
+                    "Your plan comes from your team's cloud on the server, and arrives in a moment. If your team has "
+                        + "none yet, it comes once \(AppInfo.name) is open on your partner's phone, or another phone "
+                        + "you're signed in on."
                 )
             }
             Section {
-                Button("Restore a Cloud Backup", systemImage: "icloud.and.arrow.down", action: onRestoreFromCloud)
                 // The old phone was the only one with the plan (SRS R12.4b).
                 Button("No phone has the plan?") { askingStartAgain = true }
                     .disabled(teams.isBusy)
@@ -471,48 +459,6 @@ private struct TeamPlanPage: View {
         // Left the team (a coordinator starting again): the details are asked for.
         .onChange(of: teams.group == nil) { _, gone in
             if gone { onEnterDetails() }
-        }
-    }
-}
-
-/// Choosing one of the account's cloud backups to bring the plan back on a
-/// new phone (SRS R11.7c).
-private struct CloudRestorePage: View {
-    let restorer: BackupRestorer
-    let onCarryOn: () -> Void
-
-    @State private var choosing = false
-
-    private var waitsForTeam: Bool { TeamManager.shared.group?.waitsForPlan == true }
-
-    var body: some View {
-        Form {
-            Section {
-                Text(
-                    "Your account doesn't hold your plan itself. If cloud backup was on, on a phone signed in to "
-                        + "your account, choose one of its backups to bring the plan back here."
-                )
-                Button("Choose a Cloud Backup", systemImage: "icloud.and.arrow.down") { choosing = true }
-            }
-        }
-        .navigationTitle("Restore Your Plan")
-        .navigationBarBackButtonHidden()
-        .disabled(restorer.isWorking)
-        .overlay {
-            if restorer.isWorking {
-                ProgressView()
-                    .controlSize(.large)
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            Button(waitsForTeam ? "Back" : "Start Without a Backup", action: onCarryOn)
-                .controlSize(.large)
-                .padding()
-        }
-        .sheet(isPresented: $choosing) {
-            CloudBackupPickerSheet { file, key in
-                Task { await restorer.open(file: file, accountKey: key) }
-            }
         }
     }
 }

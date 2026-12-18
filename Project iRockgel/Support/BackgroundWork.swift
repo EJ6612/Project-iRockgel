@@ -7,8 +7,8 @@ import BackgroundTasks
 import Foundation
 
 /// Work done while the app is closed, when iOS gives it time: automatic
-/// backups (SRS R10.6), cloud backups (SRS R11.7b), and, on the wedding day,
-/// syncs with the wedding team (SRS R11.4).
+/// backups (SRS R10.6) and, on the wedding day, syncs with the wedding team
+/// (SRS R11.4).
 ///
 /// iOS decides when, and may wait hours or skip a day if the phone is low on
 /// power, so the same work also runs when the app opens (see `RootView`).
@@ -32,15 +32,12 @@ enum BackgroundWork {
         try? scheduler.submit(request)
     }
 
-    /// The soonest of the automatic backup, the cloud backup and the
-    /// wedding day's syncs, or nil if none is coming.
+    /// The sooner of the automatic backup and the wedding day's syncs, or
+    /// nil if neither is coming.
     private static func nextDue(now: Date) -> Date? {
         var dates: [Date] = []
         if let interval = AutoBackup.frequency.interval {
             dates.append(AutoBackup.lastBackup.map { $0.addingTimeInterval(interval) } ?? now)
-        }
-        if let cloud = CloudBackup.nextDue() {
-            dates.append(cloud)
         }
         if let day = TeamManager.shared.backgroundSyncDay {
             let calendar = Calendar.current
@@ -57,7 +54,6 @@ enum BackgroundWork {
     static func runRefresh() async {
         let context = AppModelContainer.shared.mainContext
         await AutoBackup.runIfDue(in: context)
-        await CloudBackup.runIfDue(in: context)
         if TeamManager.shared.isWeddingDay() {
             await TeamManager.shared.syncInBackground()
         }
