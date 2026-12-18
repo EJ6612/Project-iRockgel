@@ -5,6 +5,7 @@
 
 import BackgroundTasks
 import Foundation
+import SwiftData
 
 /// Work done while the app is closed, when iOS gives it time: automatic
 /// backups (SRS R10.6) and, on the wedding day, syncs with the wedding team

@@ -77,7 +77,7 @@ struct ProfileEditScreen: View {
                     finish { events, oldDay, newDay in
                         WeddingDayChange.move(events, from: oldDay, to: newDay)
                         try? modelContext.save()
-                        events.forEach(EventReminders.update(for:))
+                        events.forEach { EventReminders.update(for: $0) }
                     }
                 }
                 Button("Delete Them", role: .destructive) {
