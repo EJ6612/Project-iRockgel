@@ -11,6 +11,7 @@ import SwiftUI
 /// opened with Edit.
 struct EventDetailScreen: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.canEdit) private var canEdit
     @Query private var categories: [EventCategory]
 
     let event: Event
@@ -37,7 +38,7 @@ struct EventDetailScreen: View {
         .navigationTitle(event.isGone ? "" : event.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !event.isGone {
+            if !event.isGone && canEdit {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") {
                         isEditing = true

@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The pages after Welcome, in the order the user sees them.
 private enum OnboardingStep: Hashable {
@@ -23,17 +24,26 @@ private enum OnboardingStep: Hashable {
 /// Nothing is saved until the end. Saving a complete profile is what ends
 /// onboarding: `RootView` then shows the full app (test T-R2).
 ///
-/// TODO: SRS R2.2 and R10, a "Restore from Backup" option on the Welcome page,
-/// once backup and restore (SRS R10) is built.
+/// The Welcome page can also restore a backup (SRS R2.2, R10.2). Its plan
+/// replaces everything, and its names and wedding date fill in the details
+/// page, for the user to check before continuing.
 struct OnboardingScreen: View {
+    @Environment(\.modelContext) private var modelContext
     @State private var path: [OnboardingStep] = []
     @State private var profile = UserProfile.loadSaved()
+    @State private var choosesBackup = false
+    @State private var restoreFlow = RestoreFlow(
+        restoreProfile: false,
+        successMessage: "Your plans are back. Check your details, then continue."
+    )
 
     var body: some View {
         NavigationStack(path: $path) {
-            WelcomePage {
-                path.append(.details)
-            }
+            WelcomePage(
+                isRestoring: restoreFlow.isWorking,
+                onGetStarted: { path.append(.details) },
+                onRestore: { choosesBackup = true }
+            )
             .navigationDestination(for: OnboardingStep.self) { step in
                 switch step {
                 case .details:
@@ -50,6 +60,21 @@ struct OnboardingScreen: View {
                         },
                         onSkip: finish
                     )
+                }
+            }
+        }
+        .fileImporter(isPresented: $choosesBackup, allowedContentTypes: [.zip, .data]) { result in
+            guard case .success(let url) = result else { return }
+            Task { await restoreFlow.open(url, into: modelContext) }
+        }
+        .restoreFlowAlerts(restoreFlow)
+        .onAppear {
+            restoreFlow.onRestored = { contents in
+                if let restored = BackupStore.profile(of: contents) {
+                    profile = restored
+                }
+                if path.last != .details {
+                    path = [.details]
                 }
             }
         }
@@ -76,9 +101,12 @@ struct OnboardingScreen: View {
 
 // MARK: - Pages
 
-/// Page 1: what the app is for.
+/// Page 1: what the app is for, and restoring a backup instead of starting
+/// afresh (SRS R2.2).
 private struct WelcomePage: View {
+    let isRestoring: Bool
     let onGetStarted: () -> Void
+    let onRestore: () -> Void
 
     var body: some View {
         OnboardingPage(
@@ -86,7 +114,19 @@ private struct WelcomePage: View {
             title: "Welcome to \(AppInfo.name)",
             message: "Plan your wedding in one place: your schedule, vendors and checklists. Everything stays on this iPhone."
         ) {
-            WideProminentButton("Get Started", action: onGetStarted)
+            VStack(spacing: 8) {
+                WideProminentButton("Get Started", action: onGetStarted)
+
+                Button(action: onRestore) {
+                    if isRestoring {
+                        ProgressView()
+                    } else {
+                        Text("Restore from Backup")
+                    }
+                }
+                .controlSize(.large)
+                .disabled(isRestoring)
+            }
         }
         .toolbar(.hidden, for: .navigationBar)
     }

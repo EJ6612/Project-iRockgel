@@ -18,6 +18,7 @@ import UIKit
 struct ScheduleScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.canEdit) private var canEdit
     @Query private var events: [Event]
     @Query private var checklists: [Checklist]
     @Query private var categories: [EventCategory]
@@ -87,6 +88,7 @@ struct ScheduleScreen: View {
                     onOpenChecklist: { path.append($0) },
                     onMoveEvent: { move($0, byMinutes: $1) },
                     onAddEvent: { minute in
+                        guard canEdit else { return }
                         newEventStartMinute = minute
                         isAddingEvent = true
                     },
@@ -114,7 +116,10 @@ struct ScheduleScreen: View {
                 .clipped()
             }
             .overlay(alignment: .bottomTrailing) {
-                addButton
+                // Not on a view-only phone (SRS R11.1d).
+                if canEdit {
+                    addButton
+                }
             }
             // The strip above takes the navigation bar's place here. Pages
             // opened from the schedule have their own bar, with a back
@@ -178,15 +183,17 @@ struct ScheduleScreen: View {
                 Button("Go to Wedding Day", systemImage: "heart") {
                     if let weddingDay {
                         go(to: weddingDay)
-                    } else {
+                    } else if canEdit {
                         isEditingProfile = true
                     }
                 }
 
                 filterMenu
 
-                Button("Categories", systemImage: "tag") {
-                    isManagingCategories = true
+                if canEdit {
+                    Button("Categories", systemImage: "tag") {
+                        isManagingCategories = true
+                    }
                 }
             }
             .labelStyle(.iconOnly)
@@ -310,7 +317,7 @@ struct ScheduleScreen: View {
     /// SRS R4.7: moves an event, keeping its length, and updates its
     /// reminder.
     private func move(_ event: Event, byMinutes minutes: Int) {
-        guard minutes != 0, !event.isGone else { return }
+        guard canEdit, minutes != 0, !event.isGone else { return }
         event.move(byMinutes: minutes)
         EventStore.saveChanges(to: event, in: modelContext)
     }

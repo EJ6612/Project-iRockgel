@@ -18,6 +18,7 @@ import SwiftUI
 /// its page.
 struct ChecklistDetailScreen: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.canEdit) private var canEdit
 
     let checklist: Checklist
 
@@ -52,7 +53,7 @@ struct ChecklistDetailScreen: View {
         .navigationTitle(checklist.isGone ? "" : checklist.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !checklist.isGone {
+            if !checklist.isGone && canEdit {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") {
                         isEditing = true
@@ -113,44 +114,51 @@ struct ChecklistDetailScreen: View {
             }
 
             Section {
+                // On a view-only phone, items can't be ticked, changed,
+                // moved or deleted (SRS R11.1d).
                 ForEach(items) { item in
                     ChecklistItemRow(item: item) {
                         checklist.toggle(item)
                     }
+                    .disabled(!canEdit)
                     .contextMenu {
-                        itemMenu(for: item, in: items)
+                        if canEdit {
+                            itemMenu(for: item, in: items)
+                        }
                     }
                 }
-                .onMove { source, destination in
+                .onMove(perform: canEdit ? { source, destination in
                     checklist.moveItems(fromOffsets: source, toOffset: destination)
-                }
-                .onDelete { offsets in
+                } : nil)
+                .onDelete(perform: canEdit ? { offsets in
                     checklist.delete(offsets.map { items[$0] })
-                }
+                } : nil)
 
                 // SRS R7.4a: add an item at the bottom. The field stays
                 // focused after adding, ready for the next one; Done on an
                 // empty field closes the keyboard.
-                TextField("New item", text: $newItemTitle)
-                    .focused($isNewItemFieldFocused)
-                    .submitLabel(.done)
-                    .onSubmit {
-                        guard !newItemTitle.trimmed.isEmpty else {
+                if canEdit {
+                    TextField("New item", text: $newItemTitle)
+                        .focused($isNewItemFieldFocused)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            guard !newItemTitle.trimmed.isEmpty else {
+                                newItemTitle = ""
+                                isNewItemFieldFocused = false
+                                return
+                            }
+                            checklist.addItem(titled: newItemTitle)
                             newItemTitle = ""
-                            isNewItemFieldFocused = false
-                            return
+                            isNewItemFieldFocused = true
                         }
-                        checklist.addItem(titled: newItemTitle)
-                        newItemTitle = ""
-                        isNewItemFieldFocused = true
-                    }
+                }
             } header: {
                 HStack {
                     Text("Items")
                     Spacer()
                     // SRS R7.4e: shows drag handles to reorder by dragging.
                     // Long-pressing an item also lets it be dragged.
-                    if items.count > 1 || editMode.isEditing {
+                    if canEdit && (items.count > 1 || editMode.isEditing) {
                         Button(editMode.isEditing ? "Done" : "Reorder") {
                             withAnimation {
                                 editMode = editMode.isEditing ? .inactive : .active

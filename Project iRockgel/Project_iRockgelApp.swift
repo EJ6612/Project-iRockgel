@@ -16,11 +16,22 @@ struct Project_iRockgelApp: App {
     // re-themes the whole app straight away.
     @AppStorage(StorageKeys.themeMode) private var themeMode: ThemeMode = .system
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .appTheme(themeMode)
+                // View-only on a viewer's or vendor's phone (SRS R11.1d).
+                .teamEditing()
         }
         .modelContainer(AppModelContainer.shared)
+        // SRS R10.6: an automatic backup is made when the app opens or comes
+        // back to the front and one is due.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active {
+                AutoBackup.runIfDue(container: AppModelContainer.shared)
+            }
+        }
     }
 }
