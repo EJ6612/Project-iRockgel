@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.4.1.
+version 0.4.3.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -25,7 +25,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 <!-- summary:start -->
 | | ✅ Done | 🚧 In progress | ⬜ Not started |
 |---|---|---|---|
-| Launch day requirements | 51 | 7 | 115 |
+| Launch day requirements | 51 | 24 | 98 |
 | Stretch requirements | 0 | 0 | 38 |
 
 **Launch day requirements**
@@ -41,8 +41,8 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | [R7](#r7--checklists) | Checklists | ✅ Done | 4 of 4 |
 | [R8](#r8--links-between-events-vendors-and-checklists) | Links between events, vendors and checklists | ✅ Done | 4 of 4 |
 | [R9](#r9--notifications-and-reminders) | Notifications and reminders | ✅ Done | 7 of 7 |
-| [R10](#r10--backup-and-restore) | Backup and restore | ⬜ Not started | 0 of 8 |
-| [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | ⬜ Not started | 0 of 50 |
+| [R10](#r10--backup-and-restore) | Backup and restore | 🚧 In progress | 0 of 8 |
+| [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 0 of 50 |
 | [R12](#r12--accounts-and-web-portal) | Accounts and web portal | ⬜ Not started | 0 of 24 |
 | [R13](#r13--wi-fi-sync) | Wi-Fi sync | ⬜ Not started | 0 of 26 |
 | [R14](#r14--privacy-and-offline-use) | Privacy and offline use | 🚧 In progress | 5 of 8 |
@@ -81,12 +81,12 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
 | R2.1 | Setup form for your name, partner's name and wedding date, all required; invitees give only their name | 🚧 In progress | The couple's form works; the invitee's name-only form waits on sharing (R11) |
-| R2.2 | Setup offers Restore from backup, I have an invite, and Sign in | ⬜ Not started | None of the three options yet: they wait on R10, R11 and R12 |
+| R2.2 | Setup offers Restore from backup, I have an invite, and Sign in | 🚧 In progress | Restore from Backup on the Welcome page fills the form from the backup (Built; not yet run in Xcode); I have an invite and Sign in wait on R11 and R12 |
 | R2.3 | Asks for notification permission during setup | ✅ Done | |
 | R2.4 | Opens the Schedule after setup or restore, and never shows setup again | ✅ Done | |
 | R2.5 | Profile edits: names, wedding date, theme (partner's name locked while paired) | ✅ Done | Locking the partner's name waits on sharing (R11) |
 | R2.6 | About: developer, app name, version, source link, libraries and licences | ✅ Done | |
-| R2.7 | Profile opens Backup & restore and Sharing | ⬜ Not started | Backup & restore and Sharing screens don't exist yet |
+| R2.7 | Profile opens Backup & restore and Sharing | 🚧 In progress | Both open from Your Data; Sharing only chooses the server so far |
 
 ### R3 | Events
 
@@ -166,23 +166,23 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| R10.1 | Back up everything to a .zip in the documented format | ⬜ Not started | |
-| R10.2 | Restore during setup or any time; a failed restore changes nothing | ⬜ Not started | |
-| R10.3 | Restores its own and older format versions, refuses newer | ⬜ Not started | |
-| R10.4 | Says why a backup can't be restored | ⬜ Not started | |
-| R10.5 | Encrypted by default with the 24-character recovery code; opting out needs confirming | ⬜ Not started | |
-| R10.6 | Automatic backups to a chosen folder, daily or weekly, 5 kept | ⬜ Not started | |
-| R10.7 | Tells the user they can share a backup file | ⬜ Not started | |
-| R10.8 | A backup from either app restores in the other | ⬜ Not started | |
+| R10.1 | Back up everything to a .zip in the documented format | 🚧 In progress | Built; not yet run in Xcode. The format code is tested on Linux against files from Python and Java; wedding colours from a restored backup are kept and written back |
+| R10.2 | Restore during setup or any time; a failed restore changes nothing | 🚧 In progress | Built; not yet run in Xcode. Everything is checked before one save, which is rolled back if it fails |
+| R10.3 | Restores its own and older format versions, refuses newer | 🚧 In progress | Built; not yet run in Xcode |
+| R10.4 | Says why a backup can't be restored | 🚧 In progress | Built; not yet run in Xcode. Not a backup, newer version, wrong code and damaged each have a message |
+| R10.5 | Encrypted by default with the 24-character recovery code; opting out needs confirming | 🚧 In progress | Built; not yet run in Xcode. The code is in the keychain; a typed code that works becomes the phone's |
+| R10.6 | Automatic backups to a chosen folder, daily or weekly, 5 kept | 🚧 In progress | Built; not yet run in Xcode. iOS has no timer, so one is made when the app opens and a backup is due |
+| R10.7 | Tells the user they can share a backup file | 🚧 In progress | Built; not yet run in Xcode |
+| R10.8 | A backup from either app restores in the other | 🚧 In progress | Files made the way Android makes them (Java ZipOutputStream, javax.crypto) open, and iOS files open with Java and Python; not yet tried between the two apps |
 
 ### R11 | Sharing, online sync and the team cloud
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| R11.1a | Roles: Partner, Day-of Coordinator, Viewer, Vendor | ⬜ Not started | |
+| R11.1a | Roles: Partner, Day-of Coordinator, Viewer, Vendor | 🚧 In progress | The roles exist (`TeamRole`); nobody can join a team yet |
 | R11.1b | Role limits, with open invites counted | ⬜ Not started | |
 | R11.1c | Who may invite, remove and change roles | ⬜ Not started | |
-| R11.1d | Viewers' and vendors' phones are view-only | ⬜ Not started | |
+| R11.1d | Viewers' and vendors' phones are view-only | 🚧 In progress | Every screen hides or disables adding, editing, deleting, ticking items and restoring when the role is viewer or vendor (Built; not yet run in Xcode); no phone gets that role until joining is built |
 | R11.1e | Sync method chosen when the group is created, fixed for life | ⬜ Not started | |
 | R11.1f | Any member can leave; the plan stays | ⬜ Not started | |
 | R11.1g | Removed or signed-out devices say so and stop syncing | ⬜ Not started | |
@@ -206,7 +206,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.5a | Each member shares their name; "Paired with [name]" | ⬜ Not started | |
 | R11.5b | Older installs: the first partner name becomes your own | ⬜ Not started | |
 | R11.5c | Coordinator, viewers and vendors listed by name and role | ⬜ Not started | |
-| R11.6a | End-to-end encrypted and authenticated; proof of membership first | ⬜ Not started | |
+| R11.6a | End-to-end encrypted and authenticated; proof of membership first | 🚧 In progress | The protocol's crypto (`GroupCrypto`) is built and checked against Python and the RFC 5869 vectors; nothing is exchanged yet |
 | R11.6b | Group secret only to partners, coordinator and viewers | ⬜ Not started | |
 | R11.6c | Each vendor gets its own key and only its own share | ⬜ Not started | |
 | R11.6d | Invite secret never reaches the server | ⬜ Not started | |
@@ -228,13 +228,13 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.10b | Server source open, with Docker Compose | ➖ Server | |
 | R11.10c | Privacy policy says what the server stores | ➖ Server | |
 | R11.10d | App links the terms of use and privacy policy when an account is made | ⬜ Not started | |
-| R11.11a | Choose the Rockgel server or your own | ⬜ Not started | |
-| R11.11b | Checks HTTPS and a compatible API before saving | ⬜ Not started | |
+| R11.11a | Choose the Rockgel server or your own | 🚧 In progress | Chosen on the Sharing screen (Built; not yet run in Xcode); nothing uses it until sharing is built |
+| R11.11b | Checks HTTPS and a compatible API before saving | 🚧 In progress | Needs HTTPS, `service` rockgel-server and API version 2 from `/v2/info`, with a message for each failure (Built; not yet run in Xcode) |
 | R11.11c | Consent screen names the server | ⬜ Not started | |
 | R11.11d | A group uses one server; invites carry it | ⬜ Not started | |
 | R11.11e | Signing in on a new device asks which server | ⬜ Not started | |
 | R11.11f | With your own server, never contacts the Rockgel server | ⬜ Not started | |
-| R11.12 | Sync protocol and server API documented, and followed | ⬜ Not started | |
+| R11.12 | Sync protocol and server API documented, and followed | 🚧 In progress | The cryptography and `/v2/info` follow them; the rest of the protocol isn't built yet |
 
 ### R12 | Accounts and web portal
 
@@ -304,11 +304,11 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R14.1 | Everything but online sync works offline | ✅ Done | |
 | R14.2 | Collects and sends nothing without the user's action | ✅ Done | |
 | R14.3 | No third-party tracking libraries or servers | ✅ Done | |
-| R14.4 | Connects only to the chosen server, and on Wi-Fi only to the group's phones | ✅ Done | The app makes no network connections yet |
+| R14.4 | Connects only to the chosen server, and on Wi-Fi only to the group's phones | ✅ Done | The only connection is checking a server the user enters on the Sharing screen |
 | R14.5 | Online features off by default, behind a consent screen | ⬜ Not started | Comes with online sync (R11) |
 | R14.6 | Everything sent to a server encrypted on the phone | ⬜ Not started | Comes with online sync (R11) |
 | R14.7 | Troubleshooting email opened in the user's own email app | ✅ Done | |
-| R14.8 | Backups leave the phone only when the user saves or shares them | ⬜ Not started | Comes with backup and restore (R10) |
+| R14.8 | Backups leave the phone only when the user saves or shares them | 🚧 In progress | Written only to a file the user saves or the folder they chose (Built; not yet run in Xcode) |
 
 ### R15 | Performance and accessibility
 
