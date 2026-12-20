@@ -43,9 +43,26 @@ nonisolated struct NewDevice: Sendable {
 
     init(id: String, name: String) {
         self.id = id
-        self.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameLength))
+        self.name = Self.cleanName(name)
         secret = GroupCrypto.randomBytes(32)
         (signingPrivate, signingPublic) = GroupCrypto.newSigningKey()
+    }
+
+    /// `name` as the server takes it: trimmed, without control characters,
+    /// and at most 40 Unicode scalars (the server counts those, not the
+    /// characters a person sees), never cutting a character in two.
+    static func cleanName(_ name: String) -> String {
+        let visible = String(String.UnicodeScalarView(name.unicodeScalars.filter {
+            $0.properties.generalCategory != .control // Cc, as Go's unicode.IsControl
+        })).trimmingCharacters(in: .whitespacesAndNewlines)
+        var result = ""
+        var scalars = 0
+        for character in visible {
+            scalars += character.unicodeScalars.count
+            if scalars > maxNameLength { break }
+            result.append(character)
+        }
+        return result.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var body: AccountAPI.DeviceBody {

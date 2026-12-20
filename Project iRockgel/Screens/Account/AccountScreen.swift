@@ -31,7 +31,9 @@ struct AccountScreen: View {
 
     private var sheet: Sheet? {
         if let code = manager.recoveryCode { return .recoveryCode(code) }
-        if manager.needsNewPassword, let account = manager.account { return .newPassword(username: account.username) }
+        if manager.needsNewPassword, !manager.newPasswordPutOff, let account = manager.account {
+            return .newPassword(username: account.username)
+        }
         return nil
     }
 
@@ -50,8 +52,16 @@ struct AccountScreen: View {
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            manager.loadServerInfo()
-            manager.refresh()
+            manager.isShowingAccountScreen = true
+            // Signed out, the server is contacted only once the user starts
+            // creating an account or signing in (SRS R14.2).
+            if manager.account != nil {
+                manager.loadServerInfo()
+                manager.refresh()
+            }
+        }
+        .onDisappear {
+            manager.isShowingAccountScreen = false
         }
         // One sheet at a time: the recovery code first, then a new password.
         .sheet(item: Binding(get: { sheet }, set: { _ in })) { sheet in
@@ -148,6 +158,8 @@ private struct SignedOutSections: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: creating) {
+                // For the policy links (SRS R12.2d).
+                if creating { manager.loadServerInfo() }
                 useRecovery = false
                 password = ""
                 passwordAgain = ""
@@ -316,6 +328,23 @@ private struct SignedInSections: View {
                 Text("Member since \(created)")
                     .foregroundStyle(.secondary)
             }
+            if manager.needsNewPassword {
+                // Put off from the sheet, e.g. while offline.
+                Button("Choose a New Password") { manager.newPasswordPutOff = false }
+                    .disabled(manager.isBusy)
+            }
+        }
+        // Here, not on a section that is disabled while busy.
+        .alert(promptTitle, isPresented: Binding(
+            get: { prompt != nil },
+            set: { if !$0 { prompt = nil } }
+        ), presenting: prompt) { prompt in
+            promptActions(prompt)
+        } message: { prompt in
+            Text(promptMessage(prompt))
+        }
+        .sheet(isPresented: $changingPassword) {
+            ChangePasswordSheet(manager: manager, username: account.username)
         }
 
         Section {
@@ -407,17 +436,6 @@ private struct SignedInSections: View {
             Button("Delete Account", role: .destructive) { open(.delete) }
         }
         .disabled(manager.isBusy)
-        .alert(promptTitle, isPresented: Binding(
-            get: { prompt != nil },
-            set: { if !$0 { prompt = nil } }
-        ), presenting: prompt) { prompt in
-            promptActions(prompt)
-        } message: { prompt in
-            Text(promptMessage(prompt))
-        }
-        .sheet(isPresented: $changingPassword) {
-            ChangePasswordSheet(manager: manager, username: account.username)
-        }
     }
 
     private func open(_ prompt: Prompt) {
@@ -663,6 +681,13 @@ private struct NewPasswordSheet: View {
             }
             .navigationTitle("Choose a New Password")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    // Offline, say: the Account screen offers it again.
+                    Button("Later") { manager.newPasswordPutOff = true }
+                        .disabled(manager.isBusy)
+                }
+            }
         }
         .interactiveDismissDisabled()
     }

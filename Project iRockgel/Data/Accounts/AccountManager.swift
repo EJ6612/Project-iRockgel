@@ -37,6 +37,8 @@ final class AccountManager {
     private(set) var recoveryCode: String?
     /// Signed in with the recovery code: ask for a new password.
     private(set) var needsNewPassword = false
+    /// The user chose "Later" when asked for the new password.
+    var newPasswordPutOff = false
     /// The server's description, for the policy links and the portal (R14.5, R12.8).
     var serverInfo: RockgelServer.Info? {
         loadedInfo?.server == server ? loadedInfo?.info : nil
@@ -44,6 +46,10 @@ final class AccountManager {
     private var loadedInfo: (server: String, info: RockgelServer.Info)?
 
     var isBusy: Bool { working != nil }
+
+    /// True while the Account screen is open, where waiting approvals are
+    /// listed, so they aren't also asked about over it.
+    var isShowingAccountScreen = false
 
     private var pendingSignIn: Accounts.PendingSignIn?
     private var waiting: Task<Void, Never>?
@@ -60,8 +66,8 @@ final class AccountManager {
 
     /// A suggested name for this phone, e.g. "iPhone".
     var defaultDeviceName: String {
-        let name = UIDevice.current.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return String((name.isEmpty ? UIDevice.current.model : name).prefix(NewDevice.maxNameLength))
+        let name = NewDevice.cleanName(UIDevice.current.name)
+        return name.isEmpty ? NewDevice.cleanName(UIDevice.current.model) : name
     }
 
     var portalAddress: String { RockgelServer.portal(of: server, info: serverInfo) }
@@ -108,8 +114,8 @@ final class AccountManager {
     }
 
     private func newDevice(_ name: String) -> NewDevice {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return NewDevice(id: DeviceIdentity.id(), name: trimmed.isEmpty ? defaultDeviceName : trimmed)
+        let cleaned = NewDevice.cleanName(name)
+        return NewDevice(id: DeviceIdentity.id(), name: cleaned.isEmpty ? defaultDeviceName : cleaned)
     }
 
     // MARK: Creating an account and signing in (R12.2–R12.5)
@@ -127,7 +133,8 @@ final class AccountManager {
             )
             self.recoveryCode = code
             self.signedIn(account)
-            try await self.refreshNow()
+            // The account is made: a failure to load its details isn't a problem now.
+            try? await self.refreshNow()
         }
     }
 
@@ -152,9 +159,10 @@ final class AccountManager {
                 if recovery {
                     self.usedRecoveryCode = secret
                     self.needsNewPassword = true
+                    self.newPasswordPutOff = false
                 }
                 self.signedIn(account)
-                try await self.refreshNow()
+                try? await self.refreshNow()
             case let .needsApproval(pending):
                 self.pendingSignIn = pending
                 self.waitingCode = pending.code
@@ -181,6 +189,12 @@ final class AccountManager {
                     continue // Tried again in a moment.
                 }
                 guard let done else { continue }
+                if Task.isCancelled || pendingSignIn == nil {
+                    // Cancelled while it was being approved: don't leave the
+                    // new device signed in on the server.
+                    try? await AccountAPI(server: done.server).signOut(key: done.key)
+                    return
+                }
                 pendingSignIn = nil
                 waitingCode = nil
                 signedIn(done)
@@ -205,6 +219,7 @@ final class AccountManager {
             try await Accounts.changePassword(account, proof: code, recovery: true, newPassword: newPassword)
             self.usedRecoveryCode = nil
             self.needsNewPassword = false
+            self.newPasswordPutOff = false
             self.notice = "Your password was changed."
         }
     }
@@ -263,7 +278,7 @@ final class AccountManager {
 
     func renameDevice(_ name: String) {
         guard var account else { return }
-        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(NewDevice.maxNameLength))
+        let trimmed = NewDevice.cleanName(name)
         guard !trimmed.isEmpty else { return }
         step("Renaming…") {
             try await AccountAPI(server: account.server).renameDevice(key: account.key, name: trimmed)
@@ -344,12 +359,14 @@ final class AccountManager {
 
     private func forget(_ notice: String) {
         guard account != nil else { return }
+        cancelSignIn()
         AccountStore.clear()
         account = nil
         info = nil
         approvals = []
         recoveryCode = nil
         needsNewPassword = false
+        newPasswordPutOff = false
         usedRecoveryCode = nil
         self.notice = notice
     }

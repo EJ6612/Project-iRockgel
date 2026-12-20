@@ -55,6 +55,16 @@ struct AccountTests {
         #expect(AccountCrypto.passwordProblem(username: "SamR", password: "orange kettle river") == nil)
     }
 
+    @Test func deviceNamesFitTheServer() {
+        #expect(NewDevice.cleanName("  Sam's iPhone\n") == "Sam's iPhone")
+        #expect(NewDevice.cleanName("a\u{7}b") == "ab")
+        // A family emoji is one character but 7 scalars, and the server
+        // allows 40 scalars.
+        let family = "👨‍👩‍👧‍👦"
+        #expect(NewDevice.cleanName(String(repeating: family, count: 6)) == String(repeating: family, count: 5))
+        #expect(NewDevice.cleanName(String(repeating: "x", count: 50)).count == 40)
+    }
+
     @Test func keyringKeepsWhatItDoesNotKnow() throws {
         var fields = Keyring.generate().fields
         fields["future"] = .object(["n": .number(3), "list": .array([.string("x"), .bool(true), .null])])

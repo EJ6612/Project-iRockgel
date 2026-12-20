@@ -100,15 +100,16 @@ nonisolated enum AccountCrypto {
         var counter: UInt64 = 0
         while true {
             var hasher = prefix
-            let bytes = withUnsafeBytes(of: counter.bigEndian) { Data($0) }
-            hasher.update(data: bytes)
-            if leadingZeroBits(Data(hasher.finalize())) >= bits { return bytes }
+            withUnsafeBytes(of: counter.bigEndian) { hasher.update(bufferPointer: $0) }
+            // Checked in place: millions of tries, so nothing is copied.
+            let enough = hasher.finalize().withUnsafeBytes { leadingZeroBits($0) >= bits }
+            if enough { return withUnsafeBytes(of: counter.bigEndian) { Data($0) } }
             counter += 1
             if counter & 0xFFFF == 0, isCancelled() { throw CancellationError() }
         }
     }
 
-    static func leadingZeroBits(_ hash: Data) -> Int {
+    static func leadingZeroBits<Bytes: Sequence>(_ hash: Bytes) -> Int where Bytes.Element == UInt8 {
         var count = 0
         for byte in hash {
             if byte == 0 {

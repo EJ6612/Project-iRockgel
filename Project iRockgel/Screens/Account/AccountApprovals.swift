@@ -27,7 +27,7 @@ private struct AccountApprovalsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert("Approve a Sign-in?", isPresented: Binding(
-                get: { approval != nil && !manager.isBusy },
+                get: { approval != nil && !manager.isBusy && !manager.isShowingAccountScreen },
                 set: { _ in }
             ), presenting: approval) { approval in
                 Button("Codes Match: Approve") {
