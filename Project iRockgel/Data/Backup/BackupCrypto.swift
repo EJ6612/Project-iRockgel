@@ -21,7 +21,7 @@ import CommonCrypto
 /// - The data is encrypted with AES-256-GCM, laid out as
 ///   nonce (12 bytes) + ciphertext + tag (16 bytes), with the associated
 ///   data "rockgel-backup-v1".
-enum BackupCrypto {
+nonisolated enum BackupCrypto {
     /// The letters a recovery code uses: no 0/O or 1/I, which are easy to mix up.
     static let codeAlphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 

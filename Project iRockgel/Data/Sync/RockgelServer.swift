@@ -74,6 +74,28 @@ enum RockgelServer {
         var privacyPolicy: String?
         var termsOfUse: String?
         var source: String?
+        /// The web portal's address (SRS R12.8), e.g. "https://rockgel.example.com/account".
+        var portal: String?
+    }
+
+    /// Where the web portal of `server` is (SRS R12.8): the one its info
+    /// gives if it is on the same server, or else `<server>/account`, so a
+    /// link from a server can't send the user to another site.
+    static func portal(of server: String, info: Info?) -> String {
+        if let portal = info?.portal, portal == server || portal.hasPrefix(server + "/") {
+            return portal
+        }
+        return server + "/account"
+    }
+
+    /// The privacy policy and terms of use of `server` (SRS R14.5): the
+    /// ones its info gives, or else `<server>/privacy` and `<server>/terms`.
+    static func policies(of server: String, info: Info?) -> (privacy: String, terms: String) {
+        func https(_ link: String?) -> String? {
+            guard let link, link.lowercased().hasPrefix("https://") else { return nil }
+            return link
+        }
+        return (https(info?.privacyPolicy) ?? server + "/privacy", https(info?.termsOfUse) ?? server + "/terms")
     }
 
     /// Why an address can't be used, as the app says it (SRS R11.11b).

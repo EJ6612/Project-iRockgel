@@ -19,7 +19,7 @@ import Crypto
 /// AES-256-GCM, HKDF-SHA256, ECDSA and ECDH on P-256, and SHA-256, all from
 /// CryptoKit. Public keys are X.509 SubjectPublicKeyInfo DER, private keys
 /// PKCS#8 DER, and signatures DER, as on Android.
-enum GroupCrypto {
+nonisolated enum GroupCrypto {
     /// The first byte of every encrypted value: the format version.
     static let format: UInt8 = 0x01
 
