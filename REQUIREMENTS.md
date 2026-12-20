@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.4.3.
+version 0.4.6.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -25,7 +25,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 <!-- summary:start -->
 | | ✅ Done | 🚧 In progress | ⬜ Not started |
 |---|---|---|---|
-| Launch day requirements | 51 | 24 | 98 |
+| Launch day requirements | 51 | 44 | 78 |
 | Stretch requirements | 0 | 0 | 38 |
 
 **Launch day requirements**
@@ -43,7 +43,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | [R9](#r9--notifications-and-reminders) | Notifications and reminders | ✅ Done | 7 of 7 |
 | [R10](#r10--backup-and-restore) | Backup and restore | 🚧 In progress | 0 of 8 |
 | [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 0 of 50 |
-| [R12](#r12--accounts-and-web-portal) | Accounts and web portal | ⬜ Not started | 0 of 24 |
+| [R12](#r12--accounts-and-web-portal) | Accounts and web portal | 🚧 In progress | 0 of 24 |
 | [R13](#r13--wi-fi-sync) | Wi-Fi sync | ⬜ Not started | 0 of 26 |
 | [R14](#r14--privacy-and-offline-use) | Privacy and offline use | 🚧 In progress | 5 of 8 |
 | [R15](#r15--performance-and-accessibility) | Performance and accessibility | 🚧 In progress | 0 of 4 |
@@ -81,12 +81,12 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
 | R2.1 | Setup form for your name, partner's name and wedding date, all required; invitees give only their name | 🚧 In progress | The couple's form works; the invitee's name-only form waits on sharing (R11) |
-| R2.2 | Setup offers Restore from backup, I have an invite, and Sign in | 🚧 In progress | Restore from Backup on the Welcome page fills the form from the backup (Built; not yet run in Xcode); I have an invite and Sign in wait on R11 and R12 |
+| R2.2 | Setup offers Restore from backup, I have an invite, and Sign in | 🚧 In progress | Restore from Backup and Sign In are on the Welcome page (Built; not yet run in Xcode); I have an invite waits on R11, and signing in can't bring a team back until R11 |
 | R2.3 | Asks for notification permission during setup | ✅ Done | |
 | R2.4 | Opens the Schedule after setup or restore, and never shows setup again | ✅ Done | |
 | R2.5 | Profile edits: names, wedding date, theme (partner's name locked while paired) | ✅ Done | Locking the partner's name waits on sharing (R11) |
 | R2.6 | About: developer, app name, version, source link, libraries and licences | ✅ Done | |
-| R2.7 | Profile opens Backup & restore and Sharing | 🚧 In progress | Both open from Your Data; Sharing only chooses the server so far |
+| R2.7 | Profile opens Backup & restore and Sharing | 🚧 In progress | Backup & Restore, Sharing and Account open from Your Data; Sharing only chooses the server so far |
 
 ### R3 | Events
 
@@ -227,12 +227,12 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.10a | Hosted on Linode, Toronto, with PostgreSQL | ➖ Server | |
 | R11.10b | Server source open, with Docker Compose | ➖ Server | |
 | R11.10c | Privacy policy says what the server stores | ➖ Server | |
-| R11.10d | App links the terms of use and privacy policy when an account is made | ⬜ Not started | |
+| R11.10d | App links the terms of use and privacy policy when an account is made | 🚧 In progress | Linked on Create Account (Built; not yet run in Xcode) |
 | R11.11a | Choose the Rockgel server or your own | 🚧 In progress | Chosen on the Sharing screen (Built; not yet run in Xcode); nothing uses it until sharing is built |
 | R11.11b | Checks HTTPS and a compatible API before saving | 🚧 In progress | Needs HTTPS, `service` rockgel-server and API version 2 from `/v2/info`, with a message for each failure (Built; not yet run in Xcode) |
 | R11.11c | Consent screen names the server | ⬜ Not started | |
 | R11.11d | A group uses one server; invites carry it | ⬜ Not started | |
-| R11.11e | Signing in on a new device asks which server | ⬜ Not started | |
+| R11.11e | Signing in on a new device asks which server | 🚧 In progress | Sign In shows the server and opens Sharing to change it (Built; not yet run in Xcode) |
 | R11.11f | With your own server, never contacts the Rockgel server | ⬜ Not started | |
 | R11.12 | Sync protocol and server API documented, and followed | 🚧 In progress | The cryptography and `/v2/info` follow them; the rest of the protocol isn't built yet |
 
@@ -241,30 +241,30 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
 | R12.1a | Partners, coordinator and vendors have accounts; viewers don't | ⬜ Not started | |
-| R12.1b | An account belongs to one server; solo and Wi-Fi-only use needs none | ⬜ Not started | |
+| R12.1b | An account belongs to one server; solo and Wi-Fi-only use needs none | 🚧 In progress | An account stays on the server it was made on: the Sharing screen can't change the server while signed in. Using the app alone never needs one (Built; not yet run in Xcode) |
 | R12.1c | The team cloud belongs to the group; viewers read it with their key | ⬜ Not started | |
 | R12.1d | One account per vendor business, kept apart from its team link | ⬜ Not started | |
-| R12.2a | Username 3–30 characters; password of 10 or more not on a common list | ⬜ Not started | |
-| R12.2b | No email, phone number or real name | ⬜ Not started | |
-| R12.2c | Proof of work before an account is made | ⬜ Not started | |
-| R12.2d | Consent screen with the privacy policy and terms first | ⬜ Not started | |
-| R12.3a | Password never leaves the device; login and unlock keys | ⬜ Not started | |
-| R12.3b | Keyring stored encrypted on the server | ⬜ Not started | |
-| R12.3c | 24-character recovery code shown once, with a warning | ⬜ Not started | |
-| R12.4a | Up to 20 devices at once | ⬜ Not started | |
-| R12.4b | Signing in on a new device brings back team, role and plan | ⬜ Not started | |
-| R12.4c | Each device signs with its own keys | ⬜ Not started | |
-| R12.4d | Devices and 30 days of sign-ins listed | ⬜ Not started | |
-| R12.4e | Sign out a device from itself, another device or the portal | ⬜ Not started | |
-| R12.5 | "Require approval in the app" setting | ⬜ Not started | |
-| R12.6 | Password or recovery code changes need the current one | ⬜ Not started | |
-| R12.7a | Delete the account in the app, at once, after password and warning | ⬜ Not started | |
-| R12.7b | Deleting removes everything the account has on the server | ⬜ Not started | |
+| R12.2a | Username 3–30 characters; password of 10 or more not on a common list | 🚧 In progress | 3 to 30 letters, digits or _; passwords of 10 or more characters, not on Android's list of common passwords, not the username (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.2b | No email, phone number or real name | 🚧 In progress | Only a username and password are asked for (Built; not yet run in Xcode) |
+| R12.2c | Proof of work before an account is made | 🚧 In progress | Solves the server's challenge before creating the account (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.2d | Consent screen with the privacy policy and terms first | 🚧 In progress | Create Account says what the server keeps, links its privacy policy and terms of use, and needs the user to agree (Built; not yet run in Xcode) |
+| R12.3a | Password never leaves the device; login and unlock keys | 🚧 In progress | PBKDF2 (600,000 rounds) and HKDF give the login and unlock keys; matches values worked out from docs/cloud-api.md (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.3b | Keyring stored encrypted on the server | 🚧 In progress | The keyring is sealed with the account key, which the password and the recovery code each wrap (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.3c | 24-character recovery code shown once, with a warning | 🚧 In progress | Shown once after creating an account or making a new one, with the warning and an "I've saved my recovery code" switch; signs in and sets a new password (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.4a | Up to 20 devices at once | 🚧 In progress | The server's limit; the app says when the account already has 20 devices (Built; not yet run in Xcode) |
+| R12.4b | Signing in on a new device brings back team, role and plan | ⬜ Not started | Signing in works, but there are no teams to bring back yet (R11) |
+| R12.4c | Each device signs with its own keys | 🚧 In progress | Each device makes its own signing key and keeps it in the keychain; nothing is signed with it until sync is built (R11) |
+| R12.4d | Devices and 30 days of sign-ins listed | 🚧 In progress | The Account screen lists devices (name, platform, last used) and the sign-ins of the last 30 days with their IP addresses (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.4e | Sign out a device from itself, another device or the portal | 🚧 In progress | Sign out this phone, or another device with the password; replacing the group's secret waits on R11 (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.5 | "Require approval in the app" setting | 🚧 In progress | The setting, off by default; turning it off needs the password. A new sign-in shows its code and waits; signed-in phones are asked when the app comes to the front and on the Account screen (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.6 | Password or recovery code changes need the current one | 🚧 In progress | Changing the password needs the current one or the recovery code, and a new recovery code needs the password; other devices stay signed in (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.7a | Delete the account in the app, at once, after password and warning | 🚧 In progress | Delete Account on the Account screen, after the password and a warning; nothing changes on the phone until the server accepts (Built and checked against a local Rockgel server; not yet run in Xcode) |
+| R12.7b | Deleting removes everything the account has on the server | 🚧 In progress | The server deletes it; checked that the account's devices and sign-in stop working at once (Built and checked against a local Rockgel server; not yet run in Xcode) |
 | R12.7c | Leaves the team first; last partner deletes the team's data | ⬜ Not started | |
-| R12.7d | Says what deletion can't reach | ⬜ Not started | |
+| R12.7d | Says what deletion can't reach | 🚧 In progress | The warning says the plan on the user's devices and copies on other people's devices aren't deleted (Built; not yet run in Xcode) |
 | R12.7e | A partner can delete the team's data on the server | ⬜ Not started | |
-| R12.8 | Web portal | ➖ Server | The app doesn't open it yet |
-| R12.9 | Accounts and devices follow the documented API and protocol | ⬜ Not started | |
+| R12.8 | Web portal | ➖ Server | Opened from the Account screen, at the address the server gives (Built; not yet run in Xcode) |
+| R12.9 | Accounts and devices follow the documented API and protocol | 🚧 In progress | Follows docs/cloud-api.md's account calls (Built and checked against a local Rockgel server; not yet run in Xcode) |
 
 ### R13 | Wi-Fi sync
 
@@ -304,7 +304,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R14.1 | Everything but online sync works offline | ✅ Done | |
 | R14.2 | Collects and sends nothing without the user's action | ✅ Done | |
 | R14.3 | No third-party tracking libraries or servers | ✅ Done | |
-| R14.4 | Connects only to the chosen server, and on Wi-Fi only to the group's phones | ✅ Done | The only connection is checking a server the user enters on the Sharing screen |
+| R14.4 | Connects only to the chosen server, and on Wi-Fi only to the group's phones | ✅ Done | Connects only to the chosen server: checking a server entered on the Sharing screen, and the account calls to the account's server |
 | R14.5 | Online features off by default, behind a consent screen | ⬜ Not started | Comes with online sync (R11) |
 | R14.6 | Everything sent to a server encrypted on the phone | ⬜ Not started | Comes with online sync (R11) |
 | R14.7 | Troubleshooting email opened in the user's own email app | ✅ Done | |
