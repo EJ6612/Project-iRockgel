@@ -17,6 +17,7 @@ import UIKit
 /// in a later update.
 struct SharingScreen: View {
     @AppStorage(TeamKeys.server) private var savedServer = ""
+    private let accounts = AccountManager.shared
 
     @State private var usesOwnServer = false
     @State private var typedAddress = ""
@@ -37,46 +38,53 @@ struct SharingScreen: View {
             }
 
             Section {
-                Picker("Server", selection: $usesOwnServer) {
-                    Text("Rockgel Server").tag(false)
-                    Text("My Own Server").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: usesOwnServer) { _, ownServer in
-                    problem = nil
-                    if !ownServer {
-                        RockgelServer.save(RockgelServer.defaultAddress)
-                        savedServer = ""
+                if let account = accounts.account {
+                    // An account stays on its server (SRS R12.1b).
+                    LabeledContent("Using", value: RockgelServer.host(of: account.server))
+                    Text("You're signed in to an account on this server, and an account stays on the server it was created on. Sign out on the Account screen to choose another.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Picker("Server", selection: $usesOwnServer) {
+                        Text("Rockgel Server").tag(false)
+                        Text("My Own Server").tag(true)
                     }
-                }
-
-                if usesOwnServer {
-                    TextField("https://rockgel.example.com", text: $typedAddress)
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .onSubmit(check)
-
-                    Button(action: check) {
-                        HStack {
-                            Text("Check and Save")
-                            if isChecking {
-                                Spacer()
-                                ProgressView()
-                            }
+                    .pickerStyle(.segmented)
+                    .onChange(of: usesOwnServer) { _, ownServer in
+                        problem = nil
+                        if !ownServer {
+                            RockgelServer.save(RockgelServer.defaultAddress)
+                            savedServer = ""
                         }
                     }
-                    .disabled(isChecking || typedAddress.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
 
-                if let problem {
-                    Text(problem)
-                        .foregroundStyle(.red)
-                }
+                    if usesOwnServer {
+                        TextField("https://rockgel.example.com", text: $typedAddress)
+                            .keyboardType(.URL)
+                            .textContentType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
+                            .onSubmit(check)
 
-                LabeledContent("Using", value: RockgelServer.host(of: currentServer))
+                        Button(action: check) {
+                            HStack {
+                                Text("Check and Save")
+                                if isChecking {
+                                    Spacer()
+                                    ProgressView()
+                                }
+                            }
+                        }
+                        .disabled(isChecking || typedAddress.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+
+                    if let problem {
+                        Text(problem)
+                            .foregroundStyle(.red)
+                    }
+
+                    LabeledContent("Using", value: RockgelServer.host(of: currentServer))
+                }
             } header: {
                 Text("Server")
             } footer: {

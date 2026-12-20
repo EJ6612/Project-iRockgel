@@ -54,7 +54,8 @@ struct ProfileScreen: View {
                     .pickerStyle(.segmented)
                 }
 
-                // SRS R2.7: Backup & restore (SRS R10) and Sharing (SRS R11).
+                // SRS R2.7: Backup & restore (SRS R10), Sharing (SRS R11) and
+                // the account (SRS R12).
                 Section("Your Data") {
                     NavigationLink {
                         BackupScreen()
@@ -79,6 +80,20 @@ struct ProfileScreen: View {
                             )
                         } icon: {
                             Image(systemName: "person.2")
+                        }
+                    }
+
+                    NavigationLink {
+                        AccountScreen()
+                    } label: {
+                        Label {
+                            SubtitledText(
+                                title: "Account",
+                                subtitle: AccountManager.shared.account.map { "Signed in as \($0.username)" }
+                                    ?? "Sign in or create an account"
+                            )
+                        } icon: {
+                            Image(systemName: "person.crop.circle")
                         }
                     }
                 }

@@ -32,6 +32,7 @@ struct OnboardingScreen: View {
     @State private var path: [OnboardingStep] = []
     @State private var profile = UserProfile.loadSaved()
     @State private var choosesBackup = false
+    @State private var signsIn = false
     @State private var restoreFlow = RestoreFlow(
         restoreProfile: false,
         successMessage: "Your plans are back. Check your details, then continue."
@@ -42,7 +43,8 @@ struct OnboardingScreen: View {
             WelcomePage(
                 isRestoring: restoreFlow.isWorking,
                 onGetStarted: { path.append(.details) },
-                onRestore: { choosesBackup = true }
+                onRestore: { choosesBackup = true },
+                onSignIn: { signsIn = true }
             )
             .navigationDestination(for: OnboardingStep.self) { step in
                 switch step {
@@ -68,6 +70,19 @@ struct OnboardingScreen: View {
             Task { await restoreFlow.open(url, into: modelContext) }
         }
         .restoreFlowAlerts(restoreFlow)
+        // SRS R2.2: sign in to an account during setup (SRS R12). Wedding
+        // teams, which would bring the plan back, come in a later update, so
+        // setup then carries on as usual.
+        .sheet(isPresented: $signsIn) {
+            NavigationStack {
+                AccountScreen()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { signsIn = false }
+                        }
+                    }
+            }
+        }
         .onAppear {
             restoreFlow.onRestored = { contents in
                 if let restored = BackupStore.profile(of: contents) {
@@ -101,12 +116,13 @@ struct OnboardingScreen: View {
 
 // MARK: - Pages
 
-/// Page 1: what the app is for, and restoring a backup instead of starting
-/// afresh (SRS R2.2).
+/// Page 1: what the app is for, and restoring a backup or signing in
+/// instead of starting afresh (SRS R2.2).
 private struct WelcomePage: View {
     let isRestoring: Bool
     let onGetStarted: () -> Void
     let onRestore: () -> Void
+    let onSignIn: () -> Void
 
     var body: some View {
         OnboardingPage(
@@ -126,6 +142,10 @@ private struct WelcomePage: View {
                 }
                 .controlSize(.large)
                 .disabled(isRestoring)
+
+                Button("Sign In", action: onSignIn)
+                    .controlSize(.large)
+                    .disabled(isRestoring)
             }
         }
         .toolbar(.hidden, for: .navigationBar)

@@ -24,6 +24,8 @@ struct Project_iRockgelApp: App {
                 .appTheme(themeMode)
                 // View-only on a viewer's or vendor's phone (SRS R11.1d).
                 .teamEditing()
+                // SRS R12.5: a sign-in waiting for this account's approval.
+                .accountApprovals()
         }
         .modelContainer(AppModelContainer.shared)
         // SRS R10.6: an automatic backup is made when the app opens or comes
@@ -31,6 +33,7 @@ struct Project_iRockgelApp: App {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 AutoBackup.runIfDue(container: AppModelContainer.shared)
+                AccountManager.shared.checkApprovals()
             }
         }
     }
