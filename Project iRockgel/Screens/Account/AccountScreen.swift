@@ -17,6 +17,16 @@ import UIKit
 struct AccountScreen: View {
     private let manager = AccountManager.shared
 
+    // Kept here, for the alert and sheet on the form: on a section, they
+    // can't open while it is scrolled out of sight.
+    @State private var prompt: Prompt?
+    @State private var promptText = ""
+    @State private var changingPassword = false
+    // A new sign-in form each time the phone signs in or out. Otherwise the
+    // form keeps the password typed before, ready to sign in again with one
+    // tap after another device signs this phone out.
+    @State private var signedOutFormID = UUID()
+
     private enum Sheet: Identifiable {
         case recoveryCode(String)
         case newPassword(username: String)
@@ -42,12 +52,20 @@ struct AccountScreen: View {
             StatusSection(manager: manager)
 
             if let account = manager.account {
-                SignedInSections(manager: manager, account: account)
+                SignedInSections(manager: manager, account: account, prompt: $prompt,
+                                 promptText: $promptText, changingPassword: $changingPassword)
             } else if let code = manager.waitingCode {
                 WaitingForApprovalSection(code: code, onCancel: manager.cancelSignIn)
             } else {
                 SignedOutSections(manager: manager)
+                    .id(signedOutFormID)
             }
+        }
+        .onChange(of: manager.account == nil) {
+            signedOutFormID = UUID()
+            // Not asked again after signing back in.
+            prompt = nil
+            changingPassword = false
         }
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
@@ -63,6 +81,8 @@ struct AccountScreen: View {
         .onDisappear {
             manager.isShowingAccountScreen = false
         }
+        .modifier(AccountPrompts(manager: manager, prompt: $prompt, promptText: $promptText,
+                                 changingPassword: $changingPassword))
         // One sheet at a time: the recovery code first, then a new password.
         .sheet(item: Binding(get: { sheet }, set: { _ in })) { sheet in
             switch sheet {
@@ -314,10 +334,9 @@ private enum Prompt: Identifiable, Equatable {
 private struct SignedInSections: View {
     let manager: AccountManager
     let account: AccountState
-
-    @State private var prompt: Prompt?
-    @State private var promptText = ""
-    @State private var changingPassword = false
+    @Binding var prompt: Prompt?
+    @Binding var promptText: String
+    @Binding var changingPassword: Bool
 
     private var info: AccountAPI.Account? { manager.info }
 
@@ -333,18 +352,6 @@ private struct SignedInSections: View {
                 Button("Choose a New Password") { manager.newPasswordPutOff = false }
                     .disabled(manager.isBusy)
             }
-        }
-        // Here, not on a section that is disabled while busy.
-        .alert(promptTitle, isPresented: Binding(
-            get: { prompt != nil },
-            set: { if !$0 { prompt = nil } }
-        ), presenting: prompt) { prompt in
-            promptActions(prompt)
-        } message: { prompt in
-            Text(promptMessage(prompt))
-        }
-        .sheet(isPresented: $changingPassword) {
-            ChangePasswordSheet(manager: manager, username: account.username)
         }
 
         Section {
@@ -442,6 +449,33 @@ private struct SignedInSections: View {
         promptText = prompt == .rename ? account.deviceName : ""
         self.prompt = prompt
     }
+}
+
+/// The signed-in steps that need the password or a yes, and Change Password.
+/// On the form, not on a section: a section scrolled out of sight can't show
+/// them, and one disabled while busy would disable their buttons.
+private struct AccountPrompts: ViewModifier {
+    let manager: AccountManager
+    @Binding var prompt: Prompt?
+    @Binding var promptText: String
+    @Binding var changingPassword: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .alert(promptTitle, isPresented: Binding(
+                get: { prompt != nil && manager.account != nil },
+                set: { if !$0 { prompt = nil } }
+            ), presenting: prompt) { prompt in
+                promptActions(prompt)
+            } message: { prompt in
+                Text(promptMessage(prompt))
+            }
+            .sheet(isPresented: $changingPassword) {
+                if let account = manager.account {
+                    ChangePasswordSheet(manager: manager, username: account.username)
+                }
+            }
+    }
 
     private var promptTitle: String {
         switch prompt {
@@ -470,7 +504,7 @@ private struct SignedInSections: View {
         case .delete:
             // SRS R12.7a, R12.7d: what is deleted, and what deletion can't reach.
             """
-            Your username, keys, devices and sign-in history are deleted from \(RockgelServer.host(of: account.server)) at once, on every device. This can't be undone.
+            Your username, keys, devices and sign-in history are deleted from \(RockgelServer.host(of: manager.server)) at once, on every device. This can't be undone.
 
             Deleting can't reach the plan on your own devices, which stays until you delete it, or copies of the plan, with your name and changes, on other people's devices.
 

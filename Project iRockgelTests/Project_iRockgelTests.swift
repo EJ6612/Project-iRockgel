@@ -397,6 +397,7 @@ struct ContactLinksTests {
 
     @Test func emailLink() {
         #expect(ContactLinks.emailURL(email: " hello@example.com ")?.absoluteString == "mailto:hello@example.com")
+        #expect(ContactLinks.emailURL(email: "a?b#c@example.com")?.absoluteString == "mailto:a%3Fb%23c@example.com")
         #expect(ContactLinks.emailURL(email: "  ") == nil)
     }
 

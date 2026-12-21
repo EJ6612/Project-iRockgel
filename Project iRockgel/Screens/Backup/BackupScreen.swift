@@ -31,7 +31,10 @@ struct BackupScreen: View {
     @State private var message: String?
 
     @State private var confirmsRestore = false
-    @State private var importKind: ImportKind?
+    @State private var isImporting = false
+    /// Kept apart from `isImporting`: the picker turns that off as it
+    /// closes, before it hands over the chosen file.
+    @State private var importKind: ImportKind = .backupFile
     @State private var restoreFlow = RestoreFlow(restoreProfile: true)
 
     /// What the file picker is choosing.
@@ -70,13 +73,11 @@ struct BackupScreen: View {
             }
         }
         .fileImporter(
-            isPresented: Binding(get: { importKind != nil }, set: { if !$0 { importKind = nil } }),
+            isPresented: $isImporting,
             allowedContentTypes: importKind == .folder ? [.folder] : [.zip, .data]
         ) { result in
-            let kind = importKind
-            importKind = nil
             guard case .success(let url) = result else { return }
-            switch kind {
+            switch importKind {
             case .folder:
                 if AutoBackup.setFolder(url) {
                     AutoBackup.runIfDue(container: modelContext.container)
@@ -85,8 +86,6 @@ struct BackupScreen: View {
                 }
             case .backupFile:
                 Task { await restoreFlow.open(url, into: modelContext) }
-            case nil:
-                break
             }
         }
         .alert("Turn Off Encryption?", isPresented: $confirmsTurningOffEncryption) {
@@ -96,7 +95,10 @@ struct BackupScreen: View {
             Text("Anyone who gets a backup file made without encryption could read everything in it.")
         }
         .alert("Replace Everything?", isPresented: $confirmsRestore) {
-            Button("Choose Backup") { importKind = .backupFile }
+            Button("Choose Backup") {
+                importKind = .backupFile
+                isImporting = true
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Everything in the app now will be replaced by the backup. Back up first if you might want it again.")
@@ -185,8 +187,11 @@ struct BackupScreen: View {
                     Image(systemName: "folder")
                 }
                 Spacer()
-                Button(folderName.isEmpty ? "Choose" : "Change") { importKind = .folder }
-                    .buttonStyle(.borderless)
+                Button(folderName.isEmpty ? "Choose" : "Change") {
+                    importKind = .folder
+                    isImporting = true
+                }
+                .buttonStyle(.borderless)
             }
 
             Picker("Back Up", selection: $frequency) {
