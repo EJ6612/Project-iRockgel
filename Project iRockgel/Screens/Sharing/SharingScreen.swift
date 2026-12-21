@@ -379,6 +379,8 @@ private struct TeamSections: View {
             }
         }
 
+        WifiSection()
+
         // Online sync stops after the wedding (SRS R11.4f).
         if let last = team.syncLastDay {
             Section {
@@ -478,6 +480,62 @@ private struct TeamSections: View {
         .sheet(item: $showingInvite) { invite in
             InviteSheet(invite: invite, link: team.inviteLink(invite) ?? "")
         }
+    }
+}
+
+/// Sync over Wi-Fi with the team's phones nearby, without the server (SRS R13.3).
+private struct WifiSection: View {
+    private let team = TeamManager.shared
+    private var wifi: TeamWifiSync { team.wifi }
+
+    var body: some View {
+        Section {
+            switch wifi.status {
+            case .idle:
+                startButton
+            case .searching(let endsAt, let synced, _, let offline):
+                if offline {
+                    Text("The server couldn't be reached, so this phone is syncing over Wi-Fi.")
+                }
+                HStack {
+                    ProgressView()
+                    VStack(alignment: .leading) {
+                        Text("Looking for your team on this Wi-Fi…")
+                        Text(timerInterval: Date.now...max(endsAt, .now), countsDown: true)
+                            .font(.footnote)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.leading, 8)
+                }
+                if !synced.isEmpty {
+                    Text("Synced with \(synced.formatted(.list(type: .and))).")
+                }
+                Button("Stop", role: .cancel) { wifi.stop() }
+            case .done(_, _, let updateNeeded, let movedEpoch, _):
+                Text(wifi.status.summary ?? "")
+                if movedEpoch {
+                    Text("This phone got the team's new key, which it had missed.")
+                }
+                if updateNeeded {
+                    Text("A phone in your team has a newer Wi-Fi sync. Update \(AppInfo.name) on both phones.")
+                        .foregroundStyle(.red)
+                }
+                startButton
+            case .failed(let message):
+                Text(message).foregroundStyle(.red)
+                startButton
+            }
+        } header: {
+            Text("Wi-Fi")
+        } footer: {
+            Text("Syncs straight with the phones of your team on the same Wi-Fi, without the server, such as at a venue with no signal. Tap it on each phone; they look for each other for a minute.")
+        }
+    }
+
+    private var startButton: some View {
+        Button("Sync over Wi-Fi") { team.syncOverWifi() }
+            .disabled(team.isBusy)
     }
 }
 

@@ -64,6 +64,9 @@ final class GroupClient {
     private static let dayMillis: Int64 = 24 * 3_600_000
     /// The server keeps this many team cloud backups (SRS R11.7e).
     private static let cloudBackupsKept = 3
+    private static let wifiHelloLabel = Data("rockgel/wifi/hello/v1".utf8)
+    /// `handle`'s answer for a message only the server may vouch for.
+    private static let notOverWifi = -1
     /// The most payload bytes in one message: a server message is at most
     /// 4 MiB, and base64 adds a third.
     private static let maxPartBytes = 2_000_000
@@ -541,7 +544,7 @@ final class GroupClient {
     /// the sender's role may not send, is dropped (SRS R11.6e).
     ///
     /// - Returns: how many items it changed.
-    private func handle(plan: PlanSync, body: Data, viaInbox: Bool) async throws -> Int {
+    private func handle(plan: PlanSync, body: Data, viaInbox: Bool, viaWifi: Bool = false) async throws -> Int {
         let s = state
         let opened: OpenedEnvelope
         do {
@@ -568,6 +571,10 @@ final class GroupClient {
         }
 
         guard let sender = s.member(opened.fromID) else { return 0 }
+        // Only the server has checked that a new device is signed in to its account.
+        if viaWifi, case .roster(let roster) = payload, roster.action == RosterPayload.deviceAdd {
+            return Self.notOverWifi
+        }
         let signingKey: Data
         if case .roster(let roster) = payload, roster.action == RosterPayload.deviceAdd {
             // Signed by the new device itself, which its certificate vouches for.
@@ -815,6 +822,169 @@ final class GroupClient {
             }
         }
         update { $0.rekeyFollowUp = false }
+    }
+
+    // MARK: Wi-Fi sync (SRS R13)
+
+    /// The tags for a Wi-Fi sync now: the one this phone announces, with its
+    /// key, and those it looks for, each with the key to connect with: the
+    /// current epoch's, and for 30 days after a new one, the previous
+    /// epoch's, to pass the new secret on to members who missed it.
+    struct WifiKeys {
+        let announce: String
+        let key: Data
+        let lookFor: [String: Data]
+    }
+
+    /// Nil if this phone can't sync over Wi-Fi: no team, no group secret, or
+    /// online sync has stopped after the wedding (SRS R13.4e).
+    func wifiKeys(plan: PlanSync) -> WifiKeys? {
+        let s = state
+        guard !s.removed, !s.roster.isEmpty, s.role != .vendor, let current = s.secret?.wifiKey,
+              !syncHasEnded(plan: plan)
+        else { return nil }
+        let t = now()
+        var lookFor: [String: Data] = [:]
+        for tag in WifiTags.around(key: current, now: t) { lookFor[tag] = current }
+        if let previous = s.previousSecret, s.previousUntil > t,
+           let bytes = try? GroupCrypto.unb64(previous, length: GroupKeys.secretBytes) {
+            let key = GroupSecret(bytes: bytes).wifiKey
+            for tag in WifiTags.around(key: key, now: t) { lookFor[tag] = key }
+        }
+        return WifiKeys(announce: WifiTags.tag(key: current, hour: WifiTags.hour(t)), key: current, lookFor: lookFor)
+    }
+
+    /// Before a Wi-Fi sync: this phone's changes go into the outbox as
+    /// envelopes, so they travel over Wi-Fi now and to the mailbox later,
+    /// and a snapshot is ready for a member away a long time.
+    func prepareWifi(plan: PlanSync) async throws {
+        try await lock.run {
+            let s = state
+            guard !s.removed, s.role.canEdit, !s.roster.isEmpty else {
+                wifiSnapshotCache = nil
+                return
+            }
+            _ = try queueOwnChanges(plan: plan)
+            wifiSnapshotCache = snapshotPayload(plan: plan)
+        }
+    }
+
+    private var wifiSnapshotCache: SnapshotPayload?
+
+    /// This phone's `hello` for the connection with `transcript`.
+    func wifiHello(transcript: Data) throws -> WifiHello {
+        let s = state
+        let sig = try GroupCrypto.sign(privateKey: try GroupCrypto.unb64(s.deviceSigningPrivate),
+                                       Self.wifiHelloLabel + transcript)
+        return WifiHello(protocolVersion: WifiExchange.protocolVersion, memberId: s.myId, device: s.deviceId,
+                         epoch: s.epoch, name: s.me?.name ?? "", role: s.role, lastSeen: s.lastSeen,
+                         sig: GroupCrypto.b64(sig))
+    }
+
+    /// Checks another phone's `hello`: its member is in this phone's current
+    /// roster with that role, the device is that member's, and the signature
+    /// of this connection's transcript verifies (SRS R13.6b). A vendor's is
+    /// refused: vendors come in a later update.
+    ///
+    /// - Returns: the member, or nil.
+    func checkWifiHello(_ hello: WifiHello, transcript: Data) -> Member? {
+        let s = state
+        guard !(hello.memberId == s.myId && hello.device == s.deviceId),
+              let member = s.member(hello.memberId), member.role == hello.role, member.role != .vendor,
+              let key = member.deviceSigningKey(hello.device),
+              let sig = try? GroupCrypto.unb64(hello.sig),
+              GroupCrypto.verify(publicKey: key, Self.wifiHelloLabel + transcript, signature: sig)
+        else { return nil }
+        return member
+    }
+
+    /// `memberID`'s sealed rekey from the bundle, for 30 days after this phone moved to a new epoch.
+    func sealedRekey(for memberID: String) -> String? {
+        let s = state
+        guard s.previousUntil > now(), let bundle = s.rekeyBundle, bundle.epoch == s.epoch else { return nil }
+        return bundle.rekeys.first { $0.member == memberID }?.sealed
+    }
+
+    /// True if a member whose newest applied change is `lastSeen` needs the whole plan: away more than 30 days.
+    func needsWifiSnapshot(_ lastSeen: Stamp?) -> Bool {
+        guard state.role.canEdit else { return false }
+        guard let lastSeen else { return true }
+        return lastSeen.wallMillis < now() - EnvelopeLog.keepMillis
+    }
+
+    /// The whole plan as an envelope signed by this phone, sent over Wi-Fi only; nil if this phone can't send one.
+    func wifiSnapshot() -> Data? {
+        guard let snapshot = wifiSnapshotCache, snapshot.epoch == state.epoch else { return nil }
+        return try? groupEnvelope(.snapshot(snapshot))
+    }
+
+    /// What one Wi-Fi connection changed here.
+    struct WifiResult {
+        var applied = 0
+        var movedEpoch = false
+    }
+
+    /// Applies what a Wi-Fi connection brought: each envelope once, checked
+    /// exactly as one from the group mailbox, and added to the log, so a
+    /// partner's or the coordinator's phone sends it on at its next online
+    /// sync (SRS R13.4c); the other phone's name (SRS R13.5a); or a rekey
+    /// this phone missed (SRS R13.5c).
+    func finishWifi(_ outcome: WifiExchange.Outcome, plan: PlanSync) async -> WifiResult {
+        await lock.run {
+            switch outcome {
+            case .synced(let member, _, let name, let received):
+                var result = WifiResult()
+                let epoch = state.epoch
+                for body in received {
+                    if state.epoch != epoch || state.removed { break }
+                    if log.entry(EnvelopeLog.id(of: body)) != nil { continue }
+                    let handled = (try? await handle(plan: plan, body: body, viaInbox: false, viaWifi: true)) ?? 0
+                    // A snapshot is for this connection only: applied, never logged or sent on.
+                    if isSnapshot(body) {
+                        result.applied += max(0, handled)
+                        continue
+                    }
+                    // One not accepted over Wi-Fi is applied when it comes from the mailbox.
+                    // It is already there (the other phone fetched it), so it isn't sent on:
+                    // the server, not this phone, vouches for it.
+                    let refused = handled == Self.notOverWifi
+                    log.add(body, epoch: epoch, at: now(), received: !refused, onMailbox: refused)
+                    result.applied += max(0, handled)
+                }
+                updateWifiName(member, name: name, plan: plan)
+                return result
+            case .gotRekey(_, let sealed):
+                let before = state.epoch
+                guard let body = try? GroupCrypto.unb64(sealed) else { return WifiResult() }
+                _ = try? await handle(plan: plan, body: body, viaInbox: true)
+                return WifiResult(applied: 0, movedEpoch: state.epoch > before)
+            default:
+                return WifiResult()
+            }
+        }
+    }
+
+    private func isSnapshot(_ body: Data) -> Bool {
+        guard let secret = try? groupSecret,
+              let opened = try? Envelopes.openMailbox(body, mailboxID: secret.mailboxID, mailboxKey: secret.encryptKey),
+              case .snapshot? = try? Payload.decode(opened.inner)
+        else { return false }
+        return true
+    }
+
+    // Each hello updates the sender's name, as in SRS R11.5 (SRS R13.5a).
+    private func updateWifiName(_ member: Member, name: String, plan: PlanSync) {
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameCharacters))
+        guard let current = state.member(member.id), !trimmed.isEmpty, trimmed != current.name else { return }
+        update {
+            $0.roster = $0.roster.map { entry in
+                guard entry.id == member.id else { return entry }
+                var renamed = entry
+                renamed.name = trimmed
+                return renamed
+            }
+        }
+        updatePartnerName(plan: plan)
     }
 
     // MARK: Removing (SRS R11.6f)

@@ -40,10 +40,13 @@ final class TeamManager {
     private var syncSoon: Task<Void, Never>?
     private var saveObserver: NSObjectProtocol?
     private var stepRunning = false
+    /// Wi-Fi sync with the team's phones nearby (SRS R13).
+    let wifi: TeamWifiSync
 
     private init() {
         plan = PlanSync.shared
         accounts = AccountManager.shared
+        wifi = TeamWifiSync(plan: PlanSync.shared) { TeamManager.shared.currentClient() }
         state = GroupStore.group()
         pendingJoin = GroupStore.pendingJoin()
         publishRole()
@@ -291,7 +294,28 @@ final class TeamManager {
     // MARK: Syncing (SRS R11.4)
 
     func syncNow() {
-        launch("Syncing…") { try await self.syncOnce() }
+        launch("Syncing…") {
+            do {
+                try await self.syncOnce()
+            } catch is GroupAPI.ConnectionError {
+                // Sync Now syncs over Wi-Fi when the server can't be reached (SRS R13.3b).
+                self.syncOverWifi(offline: true)
+            }
+        }
+    }
+
+    /// Looks for the team's phones on this Wi-Fi for a minute and syncs with
+    /// each one also syncing (SRS R13.3). `offline`: Sync Now couldn't reach the server.
+    func syncOverWifi(offline: Bool = false) {
+        guard let state, !state.removed else { return }
+        problem = nil
+        notice = nil
+        wifi.start(offline: offline) { [weak self] result in
+            guard let self, case .done(_, let applied, _, let movedEpoch, _) = result else { return }
+            if applied > 0 { lastSyncChanges = applied }
+            // A new group secret that came over Wi-Fi goes to the keyring at the next online sync.
+            if movedEpoch { updateSyncEndReminders() }
+        }
     }
 
     private func syncOnce() async throws {
@@ -380,6 +404,7 @@ final class TeamManager {
     private func forgetTeamHere() {
         EnvelopeLog(folder: Self.logFolder).clear()
         GroupStore.save(Optional<GroupState>.none)
+        wifi.stop()
         client = nil
         state = nil
         SyncEndReminders.update(for: nil, wedding: nil)

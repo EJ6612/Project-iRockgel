@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.5.2.
+version 0.5.3.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -25,7 +25,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 <!-- summary:start -->
 | | ✅ Done | 🚧 In progress | ⬜ Not started |
 |---|---|---|---|
-| Launch day requirements | 66 | 70 | 37 |
+| Launch day requirements | 82 | 71 | 20 |
 | Stretch requirements | 0 | 0 | 38 |
 
 **Launch day requirements**
@@ -44,7 +44,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | [R10](#r10--backup-and-restore) | Backup and restore | 🚧 In progress | 0 of 8 |
 | [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 13 of 50 |
 | [R12](#r12--accounts-and-web-portal) | Accounts and web portal | 🚧 In progress | 1 of 24 |
-| [R13](#r13--wi-fi-sync) | Wi-Fi sync | 🚧 In progress | 1 of 26 |
+| [R13](#r13--wi-fi-sync) | Wi-Fi sync | 🚧 In progress | 17 of 26 |
 | [R14](#r14--privacy-and-offline-use) | Privacy and offline use | 🚧 In progress | 5 of 8 |
 | [R15](#r15--performance-and-accessibility) | Performance and accessibility | 🚧 In progress | 0 of 4 |
 | [R16](#r16--releases-and-licence) | Releases and licence | 🚧 In progress | 1 of 4 |
@@ -200,7 +200,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.4a | Online sync off until a server-first group is made, after consent | ✅ Done | Nothing syncs until a partner starts a team after a consent screen naming the server, or joins one (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.4b | Encrypted mailboxes; checks on open, Sync now, and each minute on Sharing | 🚧 In progress | Encrypted, signed messages through the team's mailboxes; syncs when the app opens, on Sync Now, after an edit, and every minute while Sharing is open, checking invites every 5 seconds (Built; Sync Now and the Sharing screen checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, opening the app not yet checked) |
 | R11.4c | No Google or Apple push services | ✅ Done | Sync only asks the Rockgel server; no push service is used |
-| R11.4d | Changes queue while offline and can sync over Wi-Fi meanwhile | 🚧 In progress | Changes wait in an outbox on the phone until they reach the server (Built; not yet run offline). Wi-Fi sync not built yet (R13) |
+| R11.4d | Changes queue while offline and can sync over Wi-Fi meanwhile | 🚧 In progress | Changes wait in an outbox on the phone until they reach the server, and travel over Wi-Fi to any member's phone meanwhile (Built; not yet run offline) |
 | R11.4e | Carries all planning data, only changes, latest change wins | 🚧 In progress | Every table of the plan, sent as changes only, with the latest change winning; tested in unit tests (Built; new, renamed and deleted events, vendors and categories reached the other phone both ways, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Vendors' shares come later |
 | R11.4f | Sync stops 15 days after the wedding, with reminders and one 30-day extension | 🚧 In progress | Syncing stops at the end of the 15th day after the wedding, or the 45th after a partner's Keep Syncing 30 More Days on the Sharing screen or in the reminder; partners and the coordinator get reminders 14, 7, 3, 1 and 0 days before. At the end the phone syncs once more, deletes the team's mailboxes and its inbox, and keeps the plan Saving a wedding date that would end syncing at once asks first, and a team can't be started after its sync would have ended (Built; the end date, extending and the end itself checked against a local Rockgel server in the iOS 26.3 simulator, dates tested in unit tests; reminders not yet seen going off). The Android app doesn't stop sync yet |
 | R11.5a | Each member shares their name; "Paired with [name]" | ✅ Done | Each member shares their name, and a partner sees "Paired with [name]" (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
@@ -271,31 +271,31 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
 | R13.1a | Wi-Fi-only groups never contact a server | ⬜ Not started | |
-| R13.1b | Server-first joining and removing always go through the server | 🚧 In progress | Joining a server-first team goes through the server (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators). Removal not built yet |
+| R13.1b | Server-first joining and removing always go through the server | ✅ Done | Joining, removing and leaving a server-first team go through the server; over Wi-Fi a new device is never accepted (Built; checked against a local Rockgel server) |
 | R13.1c | Sharing screen shows the sync method, unchangeable | ✅ Done | Sharing shows "Online through [server]", with no way to change it (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
-| R13.1d | Asks for local network access first | ⬜ Not started | |
+| R13.1d | Asks for local network access first | ✅ Done | Declares local network access and the `_rockgel-sync._tcp` service, so the system asks the first time Wi-Fi sync runs (Built; the simulator doesn't ask) |
 | R13.2a | Join a Wi-Fi-only group in person by QR code | ⬜ Not started | |
 | R13.2b | Matching 6-digit code on both phones, 2-minute limit | ⬜ Not started | |
 | R13.2c | Joining finishes only once both phones save it | ⬜ Not started | |
 | R13.2d | New member gets role, members and secret (or vendor key) | ⬜ Not started | |
-| R13.3a | Any member can tap Sync over Wi-Fi | ⬜ Not started | |
-| R13.3b | Sync now offers Wi-Fi when the server can't be reached | ⬜ Not started | |
-| R13.3c | Looks for 60 seconds, syncs once with each phone, never on its own | ⬜ Not started | |
-| R13.3d | Shows each step with progress, and can be cancelled | ⬜ Not started | |
-| R13.3e | Carries on in the background with a notification | ⬜ Not started | |
-| R13.4a | Same data as online sync | ⬜ Not started | |
-| R13.4b | Passes changes on exactly as signed | ⬜ Not started | |
-| R13.4c | A change reaches everyone however it travels, applied once | ⬜ Not started | |
+| R13.3a | Any member can tap Sync over Wi-Fi | ✅ Done | Partners, the coordinator and viewers, with no pairing; vendors come with R11.3 (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
+| R13.3b | Sync now offers Wi-Fi when the server can't be reached | ✅ Done | Sync Now syncs over Wi-Fi by itself when the server can't be reached (Built; not yet run offline) |
+| R13.3c | Looks for 60 seconds, syncs once with each phone, never on its own | ✅ Done | Looks for 60 seconds and syncs once with each phone; ends early once every other device in the roster has synced (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
+| R13.3d | Shows each step with progress, and can be cancelled | ✅ Done | The Sharing screen shows the search with a countdown, who has synced, and the result, with Stop (Built) |
+| R13.3e | Carries on in the background with a notification | 🚧 In progress | Carries on in the background for as long as iOS allows (about 30 seconds) and posts a notification with the result; iOS can't keep the full minute going |
+| R13.4a | Same data as online sync | ✅ Done | The same envelopes as the group mailbox, and a snapshot for a member away more than 30 days (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
+| R13.4b | Passes changes on exactly as signed | ✅ Done | Envelopes go on byte for byte, still signed by their author (Built) |
+| R13.4c | A change reaches everyone however it travels, applied once | ✅ Done | Each envelope id is applied once; partners' and the coordinator's phones send Wi-Fi changes on to the server (Built; checked by unit tests) |
 | R13.4d | Vendors sync only with a partner or coordinator, getting only their share | ⬜ Not started | |
-| R13.4e | Server-first Wi-Fi sync stops with online sync | ⬜ Not started | |
-| R13.5a | Names and roles shared on every Wi-Fi sync | ⬜ Not started | |
+| R13.4e | Server-first Wi-Fi sync stops with online sync | ✅ Done | No Wi-Fi sync once online sync has stopped after the wedding (Built) |
+| R13.5a | Names and roles shared on every Wi-Fi sync | ✅ Done | Each hello carries the member's name and role, checked against the roster (Built; checked by unit tests) |
 | R13.5b | Wi-Fi-only removals hand out the new secret over Wi-Fi | ⬜ Not started | |
-| R13.5c | A missed group secret can arrive over Wi-Fi | ⬜ Not started | |
-| R13.6a | Encrypted with new keys for every connection | ⬜ Not started | |
-| R13.6b | Proof of membership before any data | ⬜ Not started | |
-| R13.6c | Finds phones by a tag that changes every hour | ⬜ Not started | |
-| R13.6d | At most one connection at a time from each device | ⬜ Not started | |
-| R13.7 | Wi-Fi sync documented in the sync protocol, and followed | ⬜ Not started | |
+| R13.5c | A missed group secret can arrive over Wi-Fi | ✅ Done | The phone on the newer epoch passes on the sealed rekey from the bundle (Built; checked against a local Rockgel server) |
+| R13.6a | Encrypted with new keys for every connection | ✅ Done | Ephemeral P-256 keys for every connection, with AES-256-GCM frames (Built; keys checked against values worked out separately) |
+| R13.6b | Proof of membership before any data | ✅ Done | Each phone signs the connection's transcript with its device key, checked against the roster; someone removed is refused (Built; checked by unit tests) |
+| R13.6c | Finds phones by a tag that changes every hour | ✅ Done | Tags from the group's Wi-Fi key and the hour (Built; checked against values worked out separately) |
+| R13.6d | At most one connection at a time from each device | ✅ Done | One incoming connection per address, and a cap on all of them (Built) |
+| R13.7 | Wi-Fi sync documented in the sync protocol, and followed | 🚧 In progress | Followed for server-first teams; Wi-Fi-only groups and vendors still to come, and not yet tried with Android |
 
 ### R14 | Privacy and offline use
 

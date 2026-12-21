@@ -49,6 +49,11 @@ final class EnvelopeLog {
 
     static func id(of body: Data) -> String { GroupCrypto.b64(GroupCrypto.sha256(body)) }
 
+    /// The short id sent in a Wi-Fi `have`: the first 16 bytes of the id, base64url.
+    static func shortID(_ id: String) -> String {
+        GroupCrypto.b64(((try? GroupCrypto.unb64(id)) ?? Data()).prefix(16))
+    }
+
     func entry(_ id: String) -> Entry? { entries.first { $0.id == id } }
 
     /// Adds an envelope, or updates the flags of one already here.

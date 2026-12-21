@@ -203,4 +203,42 @@ struct TeamServerTests {
         #expect(viewer.state?.epoch == 2)
         #expect(viewer.state?.member(otherID) == nil)
     }
+
+    @Test func aViewerWhoMissedTheNewSecretGetsItOverWifi() async throws {
+        let (partner, _) = try await makePartner()
+        let staying = try await join("Sam", partner: partner)
+        let leaving = try await join("Lee", partner: partner)
+        try await partner.sync()
+        try await staying.sync()
+
+        // Sam is away from the server while Lee is removed.
+        try await partner.client!.removeMember(try #require(leaving.state?.myId), plan: partner.plan)
+        #expect(partner.state?.epoch == 2)
+        #expect(staying.state?.epoch == 1)
+
+        // Over Wi-Fi Sam still announces the old epoch's tag, which the partner looks for (SRS R13.5c).
+        let old = try #require(staying.client!.wifiKeys(plan: staying.plan))
+        let partnerKeys = try #require(partner.client!.wifiKeys(plan: partner.plan))
+        #expect(partnerKeys.lookFor[old.announce] == old.key)
+        let (a, b) = MemoryStream.pair()
+        async let samSide = {
+            defer { b.close() }
+            return try await WifiExchange(client: staying.client!).asServer(b, k: old.key, myTag: old.announce)
+        }()
+        let partnerOutcome = try await WifiExchange(client: partner.client!).asClient(a, k: old.key,
+                                                                                    serverTag: old.announce)
+        guard case .passedRekey = partnerOutcome else {
+            Issue.record("Partner didn't pass the rekey on: \(partnerOutcome)")
+            return
+        }
+        let moved = await staying.client!.finishWifi(try await samSide, plan: staying.plan)
+        #expect(moved.movedEpoch)
+        #expect(staying.state?.epoch == 2)
+
+        // Back online, Sam carries on in the new mailbox.
+        partner.setWeddingDate("2027-06-05")
+        try await partner.sync()
+        try await staying.sync()
+        #expect(staying.weddingDate == "2027-06-05")
+    }
 }
