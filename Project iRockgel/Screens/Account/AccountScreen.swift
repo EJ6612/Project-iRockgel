@@ -355,7 +355,7 @@ private struct SignedInSections: View {
         }
 
         Section {
-            Text("Your account keeps your place in a wedding team, not your plan. Until wedding teams come to \(AppInfo.name) on iPhone, keep a backup file somewhere safe.")
+            Text("Your account keeps your place in a wedding team, not your plan. Start or join a wedding team: its server keeps the team's plan, encrypted, for any phone you sign in on. Until then, keep a backup file somewhere safe.")
             NavigationLink("Backup & Restore") {
                 BackupScreen()
             }

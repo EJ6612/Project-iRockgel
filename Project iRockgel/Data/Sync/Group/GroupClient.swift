@@ -9,6 +9,14 @@ import Foundation
 /// secret, this member is no longer in it, or its data was deleted.
 struct GroupMailboxGone: Error { let status: Int }
 
+/// A team cloud backup that can't be restored (SRS R11.7f); nothing changed.
+enum CloudRestoreProblem: Error {
+    /// This device no longer has the secret of the backup's epoch.
+    case noKey
+    /// It doesn't open, or isn't signed by a partner or the coordinator of its time.
+    case unreadable
+}
+
 /// This device was signed out of its account (SRS R12.4e).
 struct DeviceSignedOut: Error {}
 
@@ -53,6 +61,9 @@ final class GroupClient {
     static let inviteMillis: Int64 = 72 * 3_600_000
     private static let resendMillis: Int64 = 30 * 24 * 3_600_000
     private static let cloudAttempts = 3
+    private static let dayMillis: Int64 = 24 * 3_600_000
+    /// The server keeps this many team cloud backups (SRS R11.7e).
+    private static let cloudBackupsKept = 3
     /// The most payload bytes in one message: a server message is at most
     /// 4 MiB, and base64 adds a third.
     private static let maxPartBytes = 2_000_000
@@ -288,13 +299,54 @@ final class GroupClient {
     /// - Throws: `DeviceSignedOut` if this device's account key no longer works.
     @discardableResult
     func sync(plan: PlanSync) async throws -> SyncResult {
-        try await lock.run { try await syncLocked(plan: plan) }
+        try await lock.run {
+            if syncHasEnded(plan: plan) { return try await endSync(plan: plan) }
+            return try await syncLocked(plan: plan)
+        }
+    }
+
+    // MARK: Sync ends after the wedding (SRS R11.4f)
+
+    /// True once a server-first team's syncing has stopped after the wedding.
+    func syncHasEnded(plan: PlanSync, at date: Date = .now) -> Bool {
+        !state.removed && state.group.server != nil
+            && SyncEnd.hasEnded(wedding: plan.weddingDateText, extended: state.syncExtended ?? false, now: date)
+    }
+
+    /// A partner keeps syncing on for 30 more days, once: a signed
+    /// `sync-extend` on the group mailbox moves every phone's end date.
+    func extendSync(plan: PlanSync) async throws {
+        try await lock.run {
+            guard state.role == .partner else { throw InviteNotAllowed(reason: .notAllowed) }
+            guard !state.removed, state.syncExtended != true else { return }
+            try await sendToGroup(.syncExtend(SyncExtendPayload(stamp: Stamp(now(), 0, state.deviceId))))
+            update { $0.syncExtended = true }
+        }
+    }
+
+    /// The last day is over: a final sync, then the team's data leaves the
+    /// server. Partners delete the group mailbox (the team cloud and its
+    /// backups go with it, SRS R11.7i), and every phone deletes its inbox.
+    /// The plan stays on the phone.
+    private func endSync(plan: PlanSync) async throws -> SyncResult {
+        var result = SyncResult()
+        if let last = try? await syncLocked(plan: plan) { result = last }
+        guard !state.removed else { return result }
+        if state.role == .partner, let mailbox = try? groupSecret.mailboxID {
+            try? await api.deleteMailbox(key: key, mailbox)
+        }
+        if let inboxID = try? inbox.inboxID { try? await api.deleteMailbox(key: key, inboxID) }
+        for mine in state.myInvites { try? await api.cancelInvite(key: key, token: mine.inviteSecret.token) }
+        end(.syncEnded)
+        return result
     }
 
     private func syncLocked(plan: PlanSync, retried: Bool = false) async throws -> SyncResult {
         if state.removed { return SyncResult() }
         var result = SyncResult()
         do {
+            // A removal this phone started and didn't finish.
+            if let removal = state.removal { try await continueRemoval(removal, plan: plan) }
             // A device new to the team says so first ("Signing in on a new device").
             if !state.deviceAnnounced { try await announceDevice() }
             // The inbox first: it may hold a new group secret.
@@ -318,6 +370,12 @@ final class GroupClient {
             if state.role.canEdit, try await sendWaiting(mineOnly: false) > 0 { markCloudPending() }
             // A new phone takes the member's own name from the roster.
             if let name = state.me?.name { plan.fillMyName(name) }
+            // 7. Accounts gone from the server, signed-out devices and members who left.
+            if state.role == .partner && !state.roster.isEmpty {
+                try await checkServerMembers(plan: plan)
+                try await removeLeavers(plan: plan)
+                if now() - (state.earlierCheckedAt ?? 0) >= Self.dayMillis { try await checkEarlierSecrets() }
+            }
             // 8. The team cloud, if this phone sent changes, or there is none yet.
             if state.role.canEdit && !state.roster.isEmpty && (state.cloudPending || state.cloudVersion == 0) {
                 try await updateCloud(plan: plan)
@@ -558,7 +616,15 @@ final class GroupClient {
                 }
             }
             return 0
-        case .syncExtend, .rekeyBundle:
+        case .rekeyBundle(let bundle):
+            // Kept to pass on over Wi-Fi to a member who missed their rekey (SRS R13.5c).
+            if !viaInbox && sender.role == .partner && bundle.epoch == state.epoch {
+                update { $0.rekeyBundle = bundle }
+            }
+            return 0
+        case .syncExtend:
+            // Only a partner extends sync, once (SRS R11.4f, R11.6e).
+            if !viaInbox && sender.role == .partner && s.syncExtended != true { update { $0.syncExtended = true } }
             return 0
         }
     }
@@ -697,8 +763,17 @@ final class GroupClient {
             $0.cloudVersion = 0
             $0.cloudPending = false
             $0.cloudToLoad = true
+            // A partner keeps the old secret while a backup from its epoch exists (SRS R11.7g).
+            if me.role == .partner, let oldSecret = old.groupSecret {
+                $0.earlierSecrets = (old.earlierSecrets ?? [])
+                    + [EarlierSecret(epoch: old.epoch, secret: oldSecret, roster: old.roster)]
+            } else {
+                $0.earlierSecrets = nil
+            }
+            $0.earlierCheckedAt = 0
             $0.previousSecret = old.groupSecret
             $0.previousUntil = now() + EnvelopeLog.keepMillis
+            $0.rekeyBundle = nil
             $0.rekeyFollowUp = true
         }
         log.prune(epoch: state.epoch, since: now() - EnvelopeLog.keepMillis)
@@ -740,6 +815,241 @@ final class GroupClient {
             }
         }
         update { $0.rekeyFollowUp = false }
+    }
+
+    // MARK: Removing (SRS R11.6f)
+
+    /// On a partner's device ("A sync", step 7): accounts the group mailbox
+    /// no longer lists have left (deleted, SRS R12.7), and devices it no
+    /// longer lists were signed out (SRS R12.4e). One partner's device acts:
+    /// it sends `device-remove` for each gone device, then moves the team to
+    /// a new secret without them.
+    private func checkServerMembers(plan: PlanSync) async throws {
+        guard state.removal == nil, let mailbox = try? groupSecret.mailboxID else { return }
+        let members = try await groupCall { try await self.api.members(key: self.key, mailbox) }
+        var devicesByAccount: [String: Set<String>] = [:]
+        for account in members.accounts ?? [] { devicesByAccount[account.accountId] = Set(account.devices ?? []) }
+        let s = state
+        // A list without this phone's own account can't be right: remove no one on it.
+        guard let mine = s.accountId, devicesByAccount[mine] != nil else { return }
+        let goneMembers = s.roster.filter {
+            guard let account = $0.accountId else { return false }
+            return devicesByAccount[account] == nil && $0.id != s.myId
+        }
+        var goneDevices: [(member: String, device: String)] = []
+        for member in s.roster {
+            guard let account = member.accountId, let listed = devicesByAccount[account] else { continue }
+            for device in member.devices where !listed.contains(device.id) { goneDevices.append((member.id, device.id)) }
+        }
+        guard !goneMembers.isEmpty || !goneDevices.isEmpty,
+              isActingPartner(leaving: Set(goneMembers.map(\.id)), devicesByAccount: devicesByAccount)
+        else { return }
+        for gone in goneDevices {
+            try await sendToGroup(.roster(.deviceRemove(memberID: gone.member, deviceID: gone.device)))
+            update {
+                $0.roster = $0.roster.map { entry in
+                    guard entry.id == gone.member else { return entry }
+                    var updated = entry
+                    updated.devices.removeAll { $0.id == gone.device }
+                    return updated
+                }
+            }
+        }
+        // The signed-out devices still hold the secret; deleted accounts' members leave.
+        try await startRemoval(goneMembers.map(\.id), plan: plan)
+    }
+
+    /// True if this device acts for the partners: of the partners not
+    /// leaving, the one with the lowest member id, and of that partner's
+    /// devices the server still lists, the lowest id. Only one device may
+    /// make a new group secret at a time.
+    private func isActingPartner(leaving: Set<String>, devicesByAccount: [String: Set<String>]? = nil) -> Bool {
+        let s = state
+        guard let partner = s.roster.filter({ $0.role == .partner && !leaving.contains($0.id) }).min(by: { $0.id < $1.id }),
+              partner.id == s.myId
+        else { return false }
+        let listed = partner.accountId.flatMap { devicesByAccount?[$0] }
+        let device = partner.devices.filter { listed?.contains($0.id) ?? true }.map(\.id).min()
+        return device == s.deviceId
+    }
+
+    /// Removes `memberID` from the team: a new group secret, a new group
+    /// mailbox the removed member can't use, and the old one deleted
+    /// ("Removing a member"). Only a partner can. Safe to repeat if it fails
+    /// partway: the next sync finishes it.
+    func removeMember(_ memberID: String, plan: PlanSync) async throws {
+        try await lock.run {
+            guard state.role == .partner else { throw InviteNotAllowed(reason: .notAllowed) }
+            guard memberID != state.myId else { return }
+            // Up to date first, so the team cloud for the new mailbox is complete.
+            try await syncLocked(plan: plan)
+            guard !state.removed, state.removal == nil, let target = state.member(memberID) else { return }
+            if target.role == .vendor { throw InviteNotAllowed(reason: .notYetSupported) }
+            try await startRemoval([memberID], plan: plan)
+        }
+    }
+
+    // Members who said they leave are removed by one partner's device, so two don't do it at once.
+    private func removeLeavers(plan: PlanSync) async throws {
+        guard state.role == .partner, state.removal == nil else { return }
+        let leavers = state.left.filter { state.member($0) != nil }
+        guard !leavers.isEmpty, isActingPartner(leaving: Set(leavers)) else { return }
+        try await startRemoval(leavers, plan: plan)
+    }
+
+    private func startRemoval(_ memberIDs: [String], plan: PlanSync) async throws {
+        let roster = state.roster.filter { !memberIDs.contains($0.id) }
+        var readers: [String: [String: String]] = [:]
+        for member in roster where member.role != .vendor {
+            readers[member.id] = Dictionary(uniqueKeysWithValues: member.devices.map {
+                ($0.id, GroupCrypto.b64(GroupCrypto.randomBytes(GroupKeys.idBytes)))
+            })
+        }
+        let removal = PendingRemoval(removed: memberIDs, oldSecret: try required(state.groupSecret),
+                                     secret: GroupCrypto.b64(GroupKeys.newSecret()), epoch: state.epoch + 1,
+                                     roster: roster, readers: readers)
+        update { $0.removal = removal }
+        try await continueRemoval(removal, plan: plan)
+    }
+
+    private func continueRemoval(_ start: PendingRemoval, plan: PlanSync) async throws {
+        var r = start
+        let newSecret = GroupSecret(bytes: try GroupCrypto.unb64(r.secret, length: GroupKeys.secretBytes))
+        let oldSecret = GroupSecret(bytes: try GroupCrypto.unb64(r.oldSecret, length: GroupKeys.secretBytes))
+        func save(_ next: PendingRemoval) {
+            r = next
+            update { $0.removal = next }
+        }
+
+        // 1–2. The new mailbox, with each remaining member's access, and a reader for each of their devices.
+        if !r.created {
+            try await api.createMailbox(key: key, newSecret.mailboxID, kind: "group")
+            for member in r.roster where member.id != state.myId {
+                guard let role = Self.groupRole(member.role) else { continue }
+                if let account = member.accountId {
+                    try await api.grantAccount(key: key, newSecret.mailboxID, accountID: account, role: role)
+                } else if let hash = member.deviceKeyHash {
+                    try await api.grantKey(key: key, newSecret.mailboxID,
+                                           keyHash: try GroupCrypto.unb64(hash, length: 32), role: role)
+                }
+            }
+            for (memberID, devices) in r.readers {
+                guard let member = r.roster.first(where: { $0.id == memberID }) else { continue }
+                for (deviceID, reader) in devices {
+                    do {
+                        try await registerReader(newSecret.mailboxID,
+                                                 reader: try GroupCrypto.unb64(reader, length: GroupKeys.idBytes),
+                                                 member: member, deviceID: deviceID)
+                    } catch let error as GroupAPI.ServerError where error.isConflict {
+                        // That device lost its access meanwhile (signed out): it gets no reader.
+                    }
+                }
+            }
+            var next = r
+            next.created = true
+            save(next)
+        }
+
+        // 3. The new secret to each remaining member's inbox, signed in the
+        // old epoch: this member's too, for its other devices.
+        if !r.switched {
+            for member in r.roster where member.role != .vendor && r.rekeys[member.id] == nil {
+                if member.id == state.myId && !member.devices.contains(where: { $0.id != state.deviceId }) { continue }
+                guard let inboxID = member.inboxId.flatMap({ try? GroupCrypto.unb64($0, length: 32) }),
+                      let sendKey = member.inboxSendKey.flatMap({ try? GroupCrypto.unb64($0, length: 32) }),
+                      let agreement = try? GroupCrypto.unb64(member.agreementPub)
+                else {
+                    var next = r
+                    next.rekeys[member.id] = ""
+                    save(next)
+                    continue
+                }
+                let payload = RekeyPayload(secret: r.secret, epoch: r.epoch, roster: r.roster,
+                                           readers: r.readers[member.id] ?? [:])
+                let body = try Envelopes.forInbox(try Payload.rekey(payload).encoded(), signer: state.signer,
+                                                  epoch: state.epoch, inboxID: inboxID,
+                                                  recipientAgreementPub: agreement)
+                do {
+                    _ = try await api.send(key: sendKey, inboxID, body: body)
+                } catch let error as GroupAPI.ServerError where [401, 403, 404].contains(error.status) {
+                    // Their inbox is gone (e.g. a viewer who left): they get it over Wi-Fi, or never.
+                }
+                var next = r
+                next.rekeys[member.id] = GroupCrypto.b64(body)
+                save(next)
+            }
+
+            // 4. This device moves to the new epoch.
+            r.switched = true
+            let old = state
+            let moved = r
+            update {
+                $0.groupSecret = moved.secret
+                $0.epoch = moved.epoch
+                $0.roster = moved.roster
+                $0.groupReader = moved.readers[old.myId]?[old.deviceId]
+                $0.groupAfter = 0
+                $0.invites = []
+                $0.left = old.left.filter { !moved.removed.contains($0) }
+                $0.removal = moved
+                $0.cloudVersion = 0
+                $0.cloudPending = true
+                $0.cloudToLoad = false
+                $0.earlierSecrets = (old.earlierSecrets ?? [])
+                    + [EarlierSecret(epoch: old.epoch, secret: moved.oldSecret, roster: old.roster)]
+                $0.earlierCheckedAt = 0
+                $0.previousSecret = moved.oldSecret
+                $0.previousUntil = now() + EnvelopeLog.keepMillis
+                $0.rekeyBundle = nil
+            }
+            log.prune(epoch: state.epoch, since: now() - EnvelopeLog.keepMillis)
+        }
+
+        // 5. The team cloud for the new epoch on the new mailbox, and the old
+        // mailbox's backups moved there (SRS R11.7d); the removed member can read neither.
+        if !r.cloudUploaded {
+            guard try await updateCloud(plan: plan) else { throw GroupAPI.ConnectionError() }
+            var next = r
+            next.cloudUploaded = true
+            save(next)
+        }
+        if !r.cloudMoved {
+            do {
+                try await api.moveCloud(key: key, newSecret.mailboxID, from: oldSecret.mailboxID)
+            } catch let error as GroupAPI.ServerError where error.status == 404 {
+                // The old mailbox is already gone (step 6 ran before): nothing to move.
+            }
+            var next = r
+            next.cloudMoved = true
+            save(next)
+        }
+        // The rekeys on the new mailbox, for passing on over Wi-Fi; this phone's open invites again.
+        if !r.announced {
+            let bundle = RekeyBundlePayload(epoch: r.epoch, rekeys: r.rekeys.filter { !$0.value.isEmpty }
+                .sorted { $0.key < $1.key }.map { SealedRekey(member: $0.key, sealed: $0.value) })
+            try await sendToGroup(.rekeyBundle(bundle))
+            update { $0.rekeyBundle = bundle }
+            try await followUpRekey()
+            var next = r
+            next.announced = true
+            save(next)
+        }
+
+        // 6. The old mailbox goes, and with it the removed members' access.
+        do {
+            try await api.deleteMailbox(key: key, oldSecret.mailboxID)
+        } catch let error as GroupAPI.ServerError where error.status == 404 {}
+        update { $0.removal = nil }
+    }
+
+    /// The server role on the group mailbox for each team role.
+    private static func groupRole(_ role: TeamRole) -> String? {
+        switch role {
+        case .partner: "owner"
+        case .coordinator: "writer"
+        case .viewer: "reader"
+        case .vendor: nil
+        }
     }
 
     // MARK: Leaving
@@ -976,6 +1286,151 @@ final class GroupClient {
         return false
     }
 
+    // MARK: Team cloud backups (SRS R11.7f, R11.7g)
+
+    /// The server's daily backups of the team cloud, newest first.
+    func cloudBackups() async throws -> [GroupAPI.CloudBackup] {
+        try await lock.run {
+            let mailbox = try groupSecret.mailboxID
+            return try await groupCall { try await self.api.cloudBackups(key: self.key, mailbox) }
+                .sorted { ($0.day ?? "") > ($1.day ?? "") }
+        }
+    }
+
+    /// True if this device has the group secret that opens `backup`: its epoch's, now or kept (SRS R11.7g).
+    func canOpen(_ backup: GroupAPI.CloudBackup) -> Bool {
+        guard let epoch = backup.epoch else { return false }
+        return epoch == state.epoch || (state.earlierSecrets ?? []).contains { $0.epoch == epoch }
+    }
+
+    /// Restores a team cloud backup for the whole team ("Restoring a
+    /// backup", SRS R11.7f). Only a partner can; the app first says that it
+    /// replaces the plan for everyone, and asks to confirm.
+    ///
+    /// - Throws: `CloudRestoreProblem` if the backup can't be opened or checked; nothing changes.
+    func restoreBackup(_ backup: GroupAPI.CloudBackup, plan: PlanSync) async throws {
+        try await lock.run {
+            guard state.role == .partner else { throw InviteNotAllowed(reason: .notAllowed) }
+            // Up to date first, so every item now in the plan gets its tombstone.
+            try await syncLocked(plan: plan)
+            guard !state.removed else { return }
+            guard let epoch = backup.epoch else { throw CloudRestoreProblem.unreadable }
+            let secret: GroupSecret
+            let roster: [Member]
+            if epoch == state.epoch {
+                secret = try groupSecret
+                roster = state.roster
+            } else {
+                guard let earlier = (state.earlierSecrets ?? []).first(where: { $0.epoch == epoch }),
+                      let bytes = try? GroupCrypto.unb64(earlier.secret, length: GroupKeys.secretBytes)
+                else { throw CloudRestoreProblem.noKey }
+                secret = GroupSecret(bytes: bytes)
+                roster = earlier.roster
+            }
+            // 1. Download, open with that epoch's secret, and check the signer against that epoch's roster.
+            let mailbox = try groupSecret.mailboxID
+            let copy = try await groupCall {
+                try await self.api.downloadCloudBackup(key: self.key, mailbox, id: backup.id)
+            }
+            guard let opened = try? TeamCloud.open(copy.body, secret: secret), opened.epoch == epoch,
+                  opened.signedByEditor(in: roster)
+            else { throw CloudRestoreProblem.unreadable }
+
+            // 2. The restored plan, with fresh stamps that win on every device:
+            // every item in the backup, and a tombstone for each current item it lacks.
+            let (restored, date, kept) = Self.restoredPlan(current: plan.snapshot(), backup: opened.snapshot,
+                                                           now: now(), deviceID: plan.deviceID)
+            let snapshot = SnapshotPayload(group: state.group, epoch: state.epoch, roster: state.roster,
+                                           changes: restored + kept, weddingDate: date)
+
+            // 3. Encrypted for the current epoch, it replaces the team cloud.
+            let body = try TeamCloud.seal(snapshot, signer: state.signer, epoch: state.epoch, secret: try groupSecret)
+            var version: Int64?
+            for _ in 0..<Self.cloudAttempts where version == nil {
+                let base = state.cloudVersion
+                let currentEpoch = state.epoch
+                do {
+                    version = try await groupCall {
+                        try await self.api.restoreCloud(key: self.key, mailbox, body: body, base: base,
+                                                        epoch: currentEpoch, from: backup.id)
+                    }
+                } catch let error as GroupAPI.ServerError where error.isConflict {
+                    // Changed meanwhile: the restore replaces it all the same.
+                    let latest = try await groupCall { try await self.api.getCloud(key: self.key, mailbox) }
+                    update { $0.cloudVersion = latest?.version ?? 0 }
+                }
+            }
+            guard let restoredVersion = version else { throw GroupAPI.ServerError(status: 409, message: nil) }
+            update {
+                $0.cloudVersion = restoredVersion
+                $0.cloudPending = false
+            }
+            _ = plan.apply(restored, weddingDate: date)
+            noteSeen(restored)
+
+            // 4. Everyone else loads it.
+            try await sendToGroup(.restore(RestorePayload(day: backup.day ?? "", version: restoredVersion)))
+        }
+    }
+
+    /// The plan a restore makes: every item in `backup`, and a tombstone for
+    /// each current item it lacks, all with one fresh stamp newer than any
+    /// so far, so they win on every phone. Current tombstones the backup
+    /// doesn't have are kept as they are, so deleted items stay deleted.
+    ///
+    /// - Returns: the restamped changes, the wedding date, and the tombstones kept.
+    static func restoredPlan(current: LocalChanges, backup: SnapshotPayload, now: Int64, deviceID: String)
+        -> (changes: [ItemChange], weddingDate: WeddingDateValue?, kept: [ItemChange]) {
+        let backupChanges = backup.allChanges
+        let newest = (current.changes + backupChanges).map(\.stamp.wallMillis).max() ?? 0
+        let newestDate = max(current.weddingDate?.stamp.wallMillis ?? 0, backup.weddingDate?.stamp.wallMillis ?? 0)
+        let stamp = Stamp(max(now, newest + 1, newestDate + 1), 0, deviceID)
+        func id(_ change: ItemChange) -> String { change.table + "\u{1}" + change.key }
+        var fromBackup: [String: ItemChange] = [:]
+        for change in backupChanges { fromBackup[id(change)] = change }
+        var restored = fromBackup.values.sorted { id($0) < id($1) }.map { change -> ItemChange in
+            var fresh = change
+            fresh.stamp = stamp
+            return fresh
+        }
+        for change in current.changes where !change.isDelete && fromBackup[id(change)] == nil {
+            restored.append(ItemChange(op: ItemChange.delete, table: change.table, key: change.key, stamp: stamp,
+                                       row: nil))
+        }
+        var date = backup.weddingDate ?? current.weddingDate
+        date?.stamp = stamp
+        let kept = current.changes.filter { $0.isDelete && fromBackup[id($0)] == nil }
+        return (restored, date, kept)
+    }
+
+    /// The day of the backup a partner restored, once, for the app to say so.
+    func takeRestoredDay() async -> String? {
+        await lock.run {
+            let day = state.restoredDay
+            if day != nil { update { $0.restoredDay = nil } }
+            return day
+        }
+    }
+
+    /// Drops earlier group secrets no team cloud backup needs any more
+    /// (SRS R11.7g): after each new epoch, and once a day. Only once the
+    /// server keeps its full set of backups, none from an epoch, is that epoch's surely gone.
+    private func checkEarlierSecrets() async throws {
+        let t = now()
+        guard let earlier = state.earlierSecrets, !earlier.isEmpty else {
+            update { $0.earlierCheckedAt = t }
+            return
+        }
+        let mailbox = try groupSecret.mailboxID
+        let backups = try await groupCall { try await self.api.cloudBackups(key: self.key, mailbox) }
+        let epochs = Set(backups.compactMap(\.epoch))
+        let keep = backups.count >= Self.cloudBackupsKept ? earlier.filter { epochs.contains($0.epoch) } : earlier
+        update {
+            $0.earlierSecrets = keep
+            $0.earlierCheckedAt = t
+        }
+    }
+
     // MARK: Making and finding teams
 
     /// Splits changes into parts small enough for one message each.
@@ -1054,6 +1509,7 @@ final class GroupClient {
         var state = try required(baseState(account: account, group: team.group, memberID: team.memberId,
                                            role: team.role, secret: team.secret))
         state.epoch = team.epoch
+        if team.role == .partner, let earlier = team.earlierSecrets, !earlier.isEmpty { state.earlierSecrets = earlier }
         state.deviceAnnounced = false
         state.inKeyring = true
         state.cloudToLoad = true

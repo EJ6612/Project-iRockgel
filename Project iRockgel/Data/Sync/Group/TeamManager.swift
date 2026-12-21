@@ -147,6 +147,7 @@ final class TeamManager {
         self.state = state
         inviteProgress = [:]
         publishRole()
+        updateSyncEndReminders()
     }
 
     // MARK: Inviting (SRS R11.2)
@@ -287,10 +288,13 @@ final class TeamManager {
 
     private func syncOnce() async throws {
         guard let client = currentClient() else { return }
+        let wasOn = !client.state.removed
         let result = try await client.sync(plan: plan)
+        if wasOn && client.state.endReason == .syncEnded { return await syncEnded(client.state) }
+        updateSyncEndReminders()
         lastSyncChanges = result.applied
         if let day = state?.restoredDay {
-            notice = "A partner restored the plan from the backup of \(day)."
+            notice = "A partner restored the plan from the backup of \(Self.dayText(day))."
             await client.edit { $0.restoredDay = nil }
         }
         try await keepInKeyring()
@@ -370,9 +374,88 @@ final class TeamManager {
         GroupStore.save(Optional<GroupState>.none)
         client = nil
         state = nil
+        SyncEndReminders.update(for: nil, wedding: nil)
         inviteProgress = [:]
         lastSyncChanges = nil
         publishRole()
+    }
+
+    // MARK: Sync ends after the wedding (SRS R11.4f)
+
+    /// When syncing stops: the end of the day returned. Nil with no wedding
+    /// date, or for a team that doesn't end.
+    var syncLastDay: Date? {
+        guard let state, !state.removed, state.group.server != nil, let wedding = plan.weddingDateText else { return nil }
+        return SyncEnd.lastDay(wedding: wedding, extended: state.syncExtended ?? false)
+    }
+
+    /// A partner keeps syncing on for 30 more days, from the Sharing screen
+    /// or the reminder.
+    func extendSync() {
+        launch("Keeping sync on…") {
+            guard let client = self.currentClient() else { return }
+            try await client.extendSync(plan: self.plan)
+            self.updateSyncEndReminders()
+            if let last = self.syncLastDay {
+                self.notice = "Syncing now stops at the end of \(last.formatted(date: .long, time: .omitted))."
+            }
+        }
+    }
+
+    private func updateSyncEndReminders() {
+        SyncEndReminders.update(for: state, wedding: plan.weddingDateText)
+    }
+
+    // Online sync stopped: the team leaves the keyring, so a phone signing in later doesn't look for it.
+    private func syncEnded(_ state: GroupState) async {
+        updateSyncEndReminders()
+        if let account = accounts.account, state.accountId == account.accountID,
+           let updated = try? await Accounts.updateKeyring(account, change: { keyring in
+               keyring.without(server: state.group.server, memberID: state.myId)
+           }) {
+            accounts.update(updated)
+        }
+        notice = "Syncing with the wedding team stopped after the wedding. The plan stays on this phone."
+    }
+
+    // MARK: Removing (SRS R11.6f)
+
+    /// A partner removes a member: the team moves to a new secret and
+    /// mailbox without them.
+    func removeMember(_ memberID: String) {
+        launch("Removing…") {
+            guard let client = self.currentClient() else { return }
+            let name = client.state.member(memberID)?.name ?? ""
+            try await client.removeMember(memberID, plan: self.plan)
+            try await self.keepInKeyring()
+            self.notice = name.isEmpty ? "Removed from the team." : "\(name) was removed from the team."
+        }
+    }
+
+    // MARK: Team cloud backups (SRS R11.7f)
+
+    /// The team cloud's daily backups, for a partner to restore one.
+    func cloudBackups() async throws -> [GroupAPI.CloudBackup] {
+        guard let client = currentClient() else { return [] }
+        return try await client.cloudBackups()
+    }
+
+    /// A backup's day, such as "2026-12-17", as a date to read.
+    static func dayText(_ day: String?) -> String {
+        guard let day else { return "an unknown day" }
+        return DayText.date(from: day)?.formatted(date: .abbreviated, time: .omitted) ?? day
+    }
+
+    func canOpen(_ backup: GroupAPI.CloudBackup) -> Bool { currentClient()?.canOpen(backup) ?? false }
+
+    /// Replaces the whole team's plan with a backup, after the partner confirmed.
+    func restoreBackup(_ backup: GroupAPI.CloudBackup, done: @escaping () -> Void = {}) {
+        launch("Restoring the backup…") {
+            guard let client = self.currentClient() else { return }
+            try await client.restoreBackup(backup, plan: self.plan)
+            self.notice = "The team's plan was restored from the backup of \(Self.dayText(backup.day))."
+            done()
+        }
     }
 
     // MARK: The account's keyring ("The keyring")
@@ -384,7 +467,10 @@ final class TeamManager {
         let state = client.state
         guard state.accountId == account.accountID, !state.removed else { return }
         let stored = account.keyring.team(server: state.group.server, memberID: state.myId)
-        if !state.inKeyring || stored == nil || stored!.epoch < state.epoch || stored!.role != state.role {
+        let earlierChanged = state.role == .partner
+            && (stored?.earlierSecrets ?? []) != (state.earlierSecrets ?? [])
+        if !state.inKeyring || stored == nil || stored!.epoch < state.epoch || stored!.role != state.role
+            || earlierChanged {
             if state.inKeyring && stored == nil {
                 // Taken out of the keyring: check the server's copy before writing it back.
                 let fresh = try await Accounts.refreshKeyring(account)
@@ -462,6 +548,11 @@ final class TeamManager {
             }
         case let error as GroupAPI.ServerError where error.status == 410:
             return goneInvite
+        case let problem as CloudRestoreProblem:
+            switch problem {
+            case .noKey: return "This phone no longer has the key for that backup."
+            case .unreadable: return "That backup can't be opened or checked, so nothing changed."
+            }
         case is GroupJoin.Problem:
             return "That invite can't be used from this phone."
         default:

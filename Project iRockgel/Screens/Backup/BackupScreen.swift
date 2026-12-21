@@ -49,6 +49,9 @@ struct BackupScreen: View {
             encryptionSection
             automaticSection
             restoreSection
+            if let state = TeamManager.shared.state, !state.removed, state.role == .partner, state.group.server != nil {
+                TeamBackupsSection()
+            }
 
             // SRS R10.7.
             Section("Sharing") {
@@ -279,4 +282,80 @@ nonisolated struct BackupDocument: FileDocument {
         BackupScreen()
     }
     .modelContainer(PreviewData.container)
+}
+
+/// A partner restores the whole team's plan from one of the team cloud's
+/// daily backups (SRS R11.7f).
+private struct TeamBackupsSection: View {
+    private let team = TeamManager.shared
+    @State private var backups: [GroupAPI.CloudBackup]?
+    @State private var problem: String?
+    @State private var restoring: GroupAPI.CloudBackup?
+
+    var body: some View {
+        Section {
+            if let backups {
+                if backups.isEmpty {
+                    Text("No backups yet. The server makes one each day the plan changes.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(backups) { backup in
+                    Button {
+                        restoring = backup
+                    } label: {
+                        HStack {
+                            Text(Self.dayLabel(backup.day))
+                            if !team.canOpen(backup) {
+                                Spacer()
+                                Text("No key").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .disabled(!team.canOpen(backup) || team.isBusy)
+                }
+            } else if let problem {
+                Text(problem).foregroundStyle(.secondary)
+            } else {
+                ProgressView()
+            }
+            if let working = team.working {
+                HStack {
+                    ProgressView()
+                    Text(working).padding(.leading, 8)
+                }
+            }
+            if let problem = team.problem {
+                Text(problem).foregroundStyle(.red)
+            }
+            if let notice = team.notice {
+                Text(notice)
+            }
+        } header: {
+            Text("Wedding Team Backups")
+        } footer: {
+            Text("Restoring one replaces the plan for everyone in the team, on every phone.")
+        }
+        .task { await load() }
+        .onDisappear { team.dismissMessages() }
+        .confirmationDialog(
+            "Restore the backup of \(Self.dayLabel(restoring?.day))?",
+            isPresented: Binding(isPresent: $restoring), titleVisibility: .visible, presenting: restoring
+        ) { backup in
+            Button("Restore for Everyone", role: .destructive) { team.restoreBackup(backup) }
+        } message: { _ in
+            Text("The plan on every phone in the team is replaced by this backup. Changes made since are lost.")
+        }
+    }
+
+    private func load() async {
+        do {
+            backups = try await team.cloudBackups()
+        } catch {
+            problem = TeamManager.describe(error)
+        }
+    }
+
+    private static func dayLabel(_ day: String?) -> String {
+        day == nil ? "Unknown day" : TeamManager.dayText(day)
+    }
 }

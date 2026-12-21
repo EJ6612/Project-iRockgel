@@ -10,12 +10,15 @@ import Security
 nonisolated enum EndReason: String, Codable, Sendable {
     /// A partner removed this member.
     case removed
-    /// The team's data was deleted from the server.
+    /// The group mailbox is gone (404): a partner removed this member, or the
+    /// team's data was deleted from the server. The device can't tell which.
     case gone
     /// This device was signed out of its account.
     case signedOut
     /// The member left, here or on another device.
     case left
+    /// Syncing stopped after the wedding (SRS R11.4f).
+    case syncEnded
 }
 
 /// An invite open somewhere in the team, counted toward the role limits (SRS R11.1b).
@@ -122,6 +125,17 @@ nonisolated struct GroupState: Codable, Equatable, Sendable {
     /// The previous epoch's secret, still looked for over Wi-Fi until `previousUntil`.
     var previousSecret: String?
     var previousUntil: Int64 = 0
+    // Added with removal. Optional, so a team saved before still loads.
+    /// A removal this phone started and hasn't finished.
+    var removal: PendingRemoval?
+    /// On a partner's device, earlier epochs' secrets a team cloud backup still needs (SRS R11.7g).
+    var earlierSecrets: [EarlierSecret]?
+    /// When `earlierSecrets` was last checked against the backups.
+    var earlierCheckedAt: Int64?
+    /// The sealed rekeys of the current epoch, kept 30 days to pass on over Wi-Fi (SRS R13.5c).
+    var rekeyBundle: RekeyBundlePayload?
+    /// A partner kept syncing on for 30 more days (SRS R11.4f).
+    var syncExtended: Bool?
 
     init(group: GroupRecord, myId: String, deviceId: String, role: TeamRole, signingPrivate: String,
          signingPublic: String, agreementPrivate: String, agreementPublic: String, deviceSigningPrivate: String,
@@ -161,9 +175,46 @@ nonisolated struct GroupState: Codable, Equatable, Sendable {
     /// Open invites that haven't expired.
     func liveInvites(now: Int64) -> [OpenInvite] { invites.filter { $0.expiresAt > now } }
 
-    /// This team as the account's keyring keeps it.
+    /// This team as the account's keyring keeps it. Only a partner keeps earlier secrets.
     var keyringTeam: KeyringTeam {
-        KeyringTeam(group: group, server: group.server, role: role, memberId: myId, secret: groupSecret, epoch: epoch)
+        KeyringTeam(group: group, server: group.server, role: role, memberId: myId, secret: groupSecret, epoch: epoch,
+                    earlierSecrets: role == .partner ? (earlierSecrets ?? []) : [])
+    }
+}
+
+/// An earlier epoch's group secret and roster, for restoring a backup from it (SRS R11.7g).
+nonisolated struct EarlierSecret: Codable, Equatable, Sendable {
+    var epoch: Int
+    var secret: String
+    var roster: [Member]
+}
+
+/// A removal in progress on the remover's phone ("Removing a member"). Each
+/// step is saved as it's done, so a removal cut short carries on at the next sync.
+nonisolated struct PendingRemoval: Codable, Equatable, Sendable {
+    var removed: [String]
+    var oldSecret: String
+    var secret: String
+    var epoch: Int
+    var roster: [Member]
+    /// For each remaining member, a reader id for each of their devices.
+    var readers: [String: [String: String]]
+    var created = false
+    /// The sealed rekey sent to each member ("" if they have no inbox).
+    var rekeys: [String: String] = [:]
+    var switched = false
+    var cloudUploaded = false
+    var cloudMoved = false
+    var announced = false
+
+    init(removed: [String], oldSecret: String, secret: String, epoch: Int, roster: [Member],
+         readers: [String: [String: String]]) {
+        self.removed = removed
+        self.oldSecret = oldSecret
+        self.secret = secret
+        self.epoch = epoch
+        self.roster = roster
+        self.readers = readers
     }
 }
 
@@ -175,6 +226,31 @@ nonisolated struct KeyringTeam: Codable, Equatable, Sendable {
     var memberId: String
     var secret: String?
     var epoch: Int = 1
+    /// Android leaves an empty list out.
+    var earlierSecrets: [EarlierSecret]?
+
+    init(group: GroupRecord, server: String?, role: TeamRole, memberId: String, secret: String?, epoch: Int,
+         earlierSecrets: [EarlierSecret]? = nil) {
+        self.group = group
+        self.server = server
+        self.role = role
+        self.memberId = memberId
+        self.secret = secret
+        self.epoch = epoch
+        self.earlierSecrets = earlierSecrets
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        group = try c.decode(GroupRecord.self, forKey: .group)
+        server = try c.decodeIfPresent(String.self, forKey: .server)
+        role = try c.decode(TeamRole.self, forKey: .role)
+        memberId = try c.decode(String.self, forKey: .memberId)
+        secret = try c.decodeIfPresent(String.self, forKey: .secret)
+        epoch = try c.decodeIfPresent(Int.self, forKey: .epoch) ?? 1
+        // Earlier secrets this app can't read don't cost it the team.
+        earlierSecrets = try? c.decodeIfPresent([EarlierSecret].self, forKey: .earlierSecrets)
+    }
 }
 
 nonisolated extension Keyring {

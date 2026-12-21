@@ -299,7 +299,7 @@ final class PlanSync {
 
     private static func id(_ table: String, _ key: String) -> String { "\(table)\n\(key)" }
 
-    private var weddingDateText: String? {
+    var weddingDateText: String? {
         guard let text = defaults.string(forKey: StorageKeys.weddingDate), LocalText.isDay(text) else { return nil }
         return text
     }

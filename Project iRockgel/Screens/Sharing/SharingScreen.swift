@@ -335,6 +335,12 @@ private struct TeamSections: View {
     private let team = TeamManager.shared
     @State private var confirmingLeave = false
     @State private var showingInvite: MyInvite?
+    @State private var removing: Member?
+
+    /// A partner can remove any other member but a vendor account (SRS R11.6f).
+    private func canRemove(_ member: Member) -> Bool {
+        state.role == .partner && member.id != state.myId && member.role != .vendor
+    }
 
     private var sortedRoster: [Member] {
         let order: [TeamRole] = [.partner, .coordinator, .viewer, .vendor]
@@ -373,8 +379,23 @@ private struct TeamSections: View {
             }
         }
 
+        // Online sync stops after the wedding (SRS R11.4f).
+        if let last = team.syncLastDay {
+            Section {
+                LabeledContent("Syncing stops", value: "End of \(last.formatted(date: .abbreviated, time: .omitted))")
+                if state.role == .partner && state.syncExtended != true {
+                    Button("Keep Syncing 30 More Days") { team.extendSync() }
+                        .disabled(team.isBusy)
+                }
+            } footer: {
+                Text(state.syncExtended == true
+                     ? "A partner kept syncing on for 30 more days. When it stops, the plan stays on every phone."
+                     : "Syncing stops 15 days after the wedding. A partner can keep it on for 30 more days, once. The plan stays on every phone.")
+            }
+        }
+
         if !state.roster.isEmpty {
-            Section("Members") {
+            Section {
                 ForEach(sortedRoster) { member in
                     HStack {
                         VStack(alignment: .leading) {
@@ -387,9 +408,38 @@ private struct TeamSections: View {
                         if member.id == state.myId {
                             Text("You")
                                 .foregroundStyle(.secondary)
+                        } else if state.left.contains(member.id) {
+                            Text("Leaving")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .swipeActions {
+                        if canRemove(member) {
+                            Button("Remove", role: .destructive) { removing = member }
+                        }
+                    }
+                    .contextMenu {
+                        if canRemove(member) {
+                            Button("Remove from Team", systemImage: "person.badge.minus", role: .destructive) {
+                                removing = member
+                            }
                         }
                     }
                 }
+            } header: {
+                Text("Members")
+            } footer: {
+                if state.role == .partner && state.roster.contains(where: canRemove) {
+                    Text("Swipe a member to remove them. The team moves to a new key they don't have, so they stop getting the plan.")
+                }
+            }
+            .confirmationDialog(
+                "Remove \(removing.map { $0.name.isEmpty ? "this member" : $0.name } ?? "")?",
+                isPresented: Binding(isPresent: $removing), titleVisibility: .visible, presenting: removing
+            ) { member in
+                Button("Remove from Team", role: .destructive) { team.removeMember(member.id) }
+            } message: { _ in
+                Text("They stop getting changes to the plan. What they already have stays on their phone.")
             }
         }
 
@@ -531,8 +581,9 @@ private struct EndedTeamSection: View {
     private var message: String {
         switch state.endReason {
         case .removed: "A partner removed this phone from the wedding team."
-        case .gone: "The wedding team's data was deleted from the server."
+        case .gone: "A partner removed this phone from the wedding team, or the team's data was deleted from the server."
         case .signedOut: "This phone was signed out of its account, so it left the wedding team."
+        case .syncEnded: "Syncing with the wedding team stopped after the wedding. To share again, a partner starts a new team."
         case .left, nil: "This phone left the wedding team."
         }
     }

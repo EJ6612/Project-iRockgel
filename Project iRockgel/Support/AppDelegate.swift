@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        SyncEndReminders.registerCategory()
         return true
     }
 
@@ -34,6 +35,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        if response.actionIdentifier == SyncEndReminders.extendAction {
+            await MainActor.run { TeamManager.shared.extendSync() }
+            return
+        }
         let userInfo = response.notification.request.content.userInfo
         let eventID = userInfo[ReminderRouter.eventIDKey] as? String
         let checklistID = userInfo[ReminderRouter.checklistIDKey] as? String

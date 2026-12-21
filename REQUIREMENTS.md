@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.5.0.
+version 0.5.1.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -25,7 +25,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 <!-- summary:start -->
 | | ✅ Done | 🚧 In progress | ⬜ Not started |
 |---|---|---|---|
-| Launch day requirements | 64 | 67 | 42 |
+| Launch day requirements | 66 | 70 | 37 |
 | Stretch requirements | 0 | 0 | 38 |
 
 **Launch day requirements**
@@ -42,7 +42,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | [R8](#r8--links-between-events-vendors-and-checklists) | Links between events, vendors and checklists | ✅ Done | 4 of 4 |
 | [R9](#r9--notifications-and-reminders) | Notifications and reminders | ✅ Done | 7 of 7 |
 | [R10](#r10--backup-and-restore) | Backup and restore | 🚧 In progress | 0 of 8 |
-| [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 11 of 50 |
+| [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 13 of 50 |
 | [R12](#r12--accounts-and-web-portal) | Accounts and web portal | 🚧 In progress | 1 of 24 |
 | [R13](#r13--wi-fi-sync) | Wi-Fi sync | 🚧 In progress | 1 of 26 |
 | [R14](#r14--privacy-and-offline-use) | Privacy and offline use | 🚧 In progress | 5 of 8 |
@@ -181,11 +181,11 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 |---|---|---|---|
 | R11.1a | Roles: Partner, Day-of Coordinator, Viewer, Vendor | 🚧 In progress | A partner starts the team and invites a partner, the coordinator or viewers. Starting a team, a viewer joining and a second partner joining from Android checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator; the coordinator joining not yet run; vendors come later |
 | R11.1b | Role limits, with open invites counted | 🚧 In progress | Two partners and one coordinator, counting open invites: a full role can't be invited (Built; not yet run in Xcode) |
-| R11.1c | Who may invite, remove and change roles | 🚧 In progress | Only partners invite and approve (Built; inviting a viewer checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators). Removing members and changing roles not built yet |
+| R11.1c | Who may invite, remove and change roles | 🚧 In progress | Only partners invite, approve and remove members, by swiping a member on the Sharing screen (Built; removing a viewer checked against a local Rockgel server in the iOS 26.3 simulator, from the app's integration test). Changing roles and the coordinator's vendor rights not built yet |
 | R11.1d | Viewers' and vendors' phones are view-only | 🚧 In progress | Every screen hides or disables adding, editing, deleting, ticking items and restoring when the role is viewer or vendor; a viewer's phone checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators. Vendors can't join yet |
 | R11.1e | Sync method chosen when the group is created, fixed for life | 🚧 In progress | A team made on the Sharing screen syncs online, and the method can't be changed; Wi-Fi-only teams not built yet (R13) |
-| R11.1f | Any member can leave; the plan stays | 🚧 In progress | Leave the Team, after a confirmation; the plan stays (Built; a viewer leaving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators). A viewer can't post, so partners see that it left only once the member check is built |
-| R11.1g | Removed or signed-out devices say so and stop syncing | 🚧 In progress | A phone that left or was signed out says so on the Sharing screen and stops syncing (Built; leaving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators). Removal not built yet |
+| R11.1f | Any member can leave; the plan stays | 🚧 In progress | Leave the Team, after a confirmation; the plan stays. A partner or coordinator who leaves tells the team, and a partner's phone then moves the team to a new secret without them; a partner removes a viewer who left from the Sharing screen (Built; a viewer leaving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, a second partner leaving in the integration test). Vendors can't join yet |
+| R11.1g | Removed or signed-out devices say so and stop syncing | 🚧 In progress | A phone that left, was removed or was signed out says so on the Sharing screen and stops syncing. A removed phone finds its team's mailbox gone, so, as the protocol says, it can't tell removal from the team's data being deleted and says either (Built; leaving and removal checked against a local Rockgel server in the iOS 26.3 simulator) |
 | R11.1h | A lost or new device signs in and is back in the team | 🚧 In progress | Signing in finds the team in the account's keyring and joins it again as a new device (Built; not yet run in Xcode) |
 | R11.2a | Join in person by scanning the invite's QR code | 🚧 In progress | Each invite shows a QR code, and I Have an Invite scans one with the camera (VisionKit). The code shows in the simulators; scanning needs a real iPhone and is not yet tried |
 | R11.2b | Invite link from afar, secret after the "#" | ✅ Done | Share or copy the invite link; the secret after the "#" never reaches the server (Built; viewers and a partner joined from links, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
@@ -202,7 +202,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.4c | No Google or Apple push services | ✅ Done | Sync only asks the Rockgel server; no push service is used |
 | R11.4d | Changes queue while offline and can sync over Wi-Fi meanwhile | 🚧 In progress | Changes wait in an outbox on the phone until they reach the server (Built; not yet run offline). Wi-Fi sync not built yet (R13) |
 | R11.4e | Carries all planning data, only changes, latest change wins | 🚧 In progress | Every table of the plan, sent as changes only, with the latest change winning; tested in unit tests (Built; new, renamed and deleted events, vendors and categories reached the other phone both ways, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Vendors' shares come later |
-| R11.4f | Sync stops 15 days after the wedding, with reminders and one 30-day extension | ⬜ Not started | |
+| R11.4f | Sync stops 15 days after the wedding, with reminders and one 30-day extension | 🚧 In progress | Syncing stops at the end of the 15th day after the wedding, or the 45th after a partner's Keep Syncing 30 More Days on the Sharing screen or in the reminder; partners and the coordinator get reminders 14, 7, 3, 1 and 0 days before. At the end the phone syncs once more, deletes the team's mailboxes and its inbox, and keeps the plan (Built; the end date and extending checked against a local Rockgel server in the iOS 26.3 simulator, dates tested in unit tests; reminders and the end itself not yet run). The Android app doesn't stop sync yet |
 | R11.5a | Each member shares their name; "Paired with [name]" | ✅ Done | Each member shares their name, and a partner sees "Paired with [name]" (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
 | R11.5b | Older installs: the first partner name becomes your own | 🚧 In progress | A phone that has no name of its own uses its first partner name (Built; not yet run in Xcode) |
 | R11.5c | Coordinator, viewers and vendors listed by name and role | ✅ Done | Sharing lists every member by name and role (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
@@ -211,17 +211,17 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.6c | Each vendor gets its own key and only its own share | ⬜ Not started | |
 | R11.6d | Invite secret never reaches the server | ✅ Done | The invite's secret stays in the link's fragment; the server gets only a token and the join request's ciphertext (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.6e | Every change signed; changes from viewers and outsiders ignored | 🚧 In progress | Changes are signed by each device and checked against the roster; changes from viewers, outsiders or other epochs are dropped (Built; not yet tried with a forged change) |
-| R11.6f | Removal or sign-out replaces the group secret and mailbox | ⬜ Not started | |
+| R11.6f | Removal or sign-out replaces the group secret and mailbox | 🚧 In progress | Removing a member, a partner or coordinator leaving, or a member's account going makes a new group secret and mailbox, sends each remaining member a sealed rekey, moves the team cloud and its backups, and deletes the old mailbox, carrying on at the next sync if cut short. Signed-out devices are removed from the roster and the secret replaced too (Built; removing a viewer and a partner leaving checked against a local Rockgel server in the iOS 26.3 simulator; signed-out devices not yet run). Vendor mailboxes not built yet |
 | R11.6g | The server can never add a member or a device | 🚧 In progress | Roster changes are signed by partners and new devices need their member's certificate, so the server can't add either (Built; not yet tried with a forged change) |
 | R11.7a | One team cloud per server-first group, made with the group | ✅ Done | The team cloud is uploaded when the team is made (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.7b | Partners' and coordinator's devices keep it up to date | 🚧 In progress | Partners' and the coordinator's phones upload it after each sync with changes, merging if another phone uploaded first (Built; a partner's phone checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators; the coordinator not yet run) |
 | R11.7c | New members, new devices and long-away phones load the plan from it | 🚧 In progress | A phone that joins loads the plan from the team cloud first (Built; a viewer checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators; a new device of an account not yet run) |
-| R11.7d | Encrypted with a key from the group secret; re-encrypted on a new secret | 🚧 In progress | Encrypted with the cloud key from the group secret (Built). Re-encrypting with a new secret waits on removal |
+| R11.7d | Encrypted with a key from the group secret; re-encrypted on a new secret | ✅ Done | Encrypted with the cloud key from the group secret; a new secret uploads it again for the new epoch, and the backups move with it (Built; checked against a local Rockgel server in the iOS 26.3 simulator) |
 | R11.7e | Server keeps one backup per changed day, 3 kept | ➖ Server | See the server repository |
-| R11.7f | Backup & restore lists team cloud backups; a partner can restore one | ⬜ Not started | |
-| R11.7g | Partners' keyrings keep earlier secrets while their backups exist | ⬜ Not started | |
+| R11.7f | Backup & restore lists team cloud backups; a partner can restore one | ✅ Done | Backup & Restore lists the team cloud's backups for a partner, who can restore one for everyone after a confirmation; every phone then loads it and says so (Built; restoring checked against a local Rockgel server in the iOS 26.3 simulator, and reaching a viewer's phone in the integration test) |
+| R11.7g | Partners' keyrings keep earlier secrets while their backups exist | 🚧 In progress | A partner's phone and keyring keep each earlier secret with its roster, and drop it once the server keeps 3 backups and none is from its epoch (Built; restoring a backup from before a new secret checked against a local Rockgel server in the integration test; dropping not yet run) |
 | R11.7h | Team cloud from either app opens in the other | 🚧 In progress | An Android phone joining an iOS team loads its plan (Built; checked and with the Android app in an Android 11 emulator); iOS joining an Android team not yet tried |
-| R11.7i | Team cloud deleted with the group's data; devices keep their plan | 🚧 In progress | The last member leaving deletes the team's mailbox, and with it the team cloud; the plan stays on the phone (Built; not yet run in Xcode) |
+| R11.7i | Team cloud deleted with the group's data; devices keep their plan | 🚧 In progress | The last member leaving, or sync ending after the wedding, deletes the team's mailbox, and with it the team cloud; the plan stays on the phone (Built; not yet run in Xcode) |
 | R11.8 | The Rockgel server and its API | ➖ Server | [Rockgel-Server](https://github.com/EJ6612/Rockgel-Server) |
 | R11.9 | Keeping data short on the server | ➖ Server | |
 | R11.10a | Hosted on Linode, Toronto, with PostgreSQL | ➖ Server | |
@@ -255,12 +255,12 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R12.4b | Signing in on a new device brings back team, role and plan | 🚧 In progress | The team is kept in the account's keyring, and signing in on a new device joins it again with the same role (Built; not yet run in Xcode) |
 | R12.4c | Each device signs with its own keys | ✅ Done | Each device makes its own signing key, certified by the member's key, and signs every change with it (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R12.4d | Devices and 30 days of sign-ins listed | 🚧 In progress | The Account screen lists devices (name, platform, last used) and the sign-ins of the last 30 days with their IP addresses (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
-| R12.4e | Sign out a device from itself, another device or the portal | 🚧 In progress | Sign out this phone, or another device with the password; a phone signed out this way says so and doesn't keep the password typed before. Replacing the group's secret waits on R11 (Built; signing out another device checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, signing out this phone not yet run in Xcode) |
+| R12.4e | Sign out a device from itself, another device or the portal | 🚧 In progress | Sign out this phone, or another device with the password; a phone signed out this way says so and doesn't keep the password typed before. A partner's phone then removes the device from the roster and replaces the group's secret (Built; signing out another device checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, signing out this phone and replacing the secret after a sign-out not yet run) |
 | R12.5 | "Require approval in the app" setting | 🚧 In progress | The setting, off by default; turning it off needs the password. A new sign-in shows its code and waits; signed-in phones are asked when the app comes to the front and on the Account screen (Built; approving on the Account screen and from the alert, and declining, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators; turning it off not yet run in Xcode) |
 | R12.6 | Password or recovery code changes need the current one | 🚧 In progress | Changing the password needs the current one or the recovery code, and a new recovery code needs the password; other devices stay signed in (Built and checked against a local Rockgel server; both open in the iOS 26.3 simulator, not yet changed there) |
 | R12.7a | Delete the account in the app, at once, after password and warning | 🚧 In progress | Delete Account on the Account screen, after the password and a warning; nothing changes on the phone until the server accepts (Built and checked against a local Rockgel server; the warning opens in the iOS 26.3 simulator, not yet deleted there) |
 | R12.7b | Deleting removes everything the account has on the server | 🚧 In progress | The server deletes it; checked that the account's devices and sign-in stop working at once (Built and checked against a local Rockgel server; not yet run in Xcode) |
-| R12.7c | Leaves the team first; last partner deletes the team's data | ⬜ Not started | |
+| R12.7c | Leaves the team first; last partner deletes the team's data | 🚧 In progress | Partners' phones see a deleted account missing from the team's member list and remove its member (Built; not yet run). Leaving first from the deleting phone not built yet |
 | R12.7d | Says what deletion can't reach | 🚧 In progress | The warning says the plan on the user's devices and copies on other people's devices aren't deleted (Built; not yet run in Xcode) |
 | R12.7e | A partner can delete the team's data on the server | ⬜ Not started | |
 | R12.8 | Web portal | ➖ Server | Opened from the Account screen, at the address the server gives (Built; not yet run in Xcode) |

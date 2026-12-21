@@ -205,7 +205,7 @@ struct TeamSyncTests {
         fields["teams"] = .array([.object(["server": .string("https://a.example"), "memberId": .string("m"),
                                            "epoch": .number(1), "role": .string("partner"),
                                            "group": .object(["method": .string("server"), "createdAt": .number(1)]),
-                                           "earlierSecrets": .array([.string("kept")])])])
+                                           "vendorSecrets": .object(["v": .string("kept")])])])
         keyring = Keyring(fields: fields)
         let team = try #require(keyring.team(server: "https://a.example", memberID: "m"))
         var next = team
@@ -213,7 +213,7 @@ struct TeamSyncTests {
         next.secret = "s2"
         let updated = keyring.with(next)
         let stored = try #require(updated.teams.first?.objectValue)
-        #expect(stored["earlierSecrets"] == .array([.string("kept")]))
+        #expect(stored["vendorSecrets"] == .object(["v": .string("kept")]))
         #expect(updated.team(server: "https://a.example", memberID: "m")?.epoch == 2)
         // An older epoch doesn't replace a newer one.
         #expect(updated.with(team).team(server: "https://a.example", memberID: "m")?.epoch == 2)
@@ -358,5 +358,106 @@ struct TeamSyncTests {
         let parts = GroupClient.chunk(changes)
         #expect(parts.count > 1)
         #expect(parts.flatMap { $0 }.count == 7)
+    }
+
+    // MARK: Removing, earlier secrets and restoring (R11.6f, R11.7f, R11.7g)
+
+    @Test func keyringKeepsAPartnersEarlierSecrets() throws {
+        // As Android writes a team after a new epoch.
+        let android = """
+        {"teams":[{"group":{"method":"server","createdAt":1},"server":"https://a.example","role":"partner",\
+        "memberId":"m","secret":"s2","epoch":2,"earlierSecrets":[{"epoch":1,"secret":"s1","roster":[]}],\
+        "vendorSecrets":{}}]}
+        """
+        let keyring = Keyring(fields: try JSONDecoder().decode([String: JSONValue].self, from: Data(android.utf8)))
+        let team = try #require(keyring.team(server: "https://a.example", memberID: "m"))
+        #expect(team.earlierSecrets == [EarlierSecret(epoch: 1, secret: "s1", roster: [])])
+
+        // Earlier secrets it can't read don't cost the team.
+        var fields = keyring.fields
+        var object = try #require(keyring.teams.first?.objectValue)
+        object["earlierSecrets"] = .array([.string("broken")])
+        fields["teams"] = .array([.object(object)])
+        #expect(Keyring(fields: fields).team(server: "https://a.example", memberID: "m")?.epoch == 2)
+    }
+
+    @Test func onlyAPartnerKeepsEarlierSecretsInTheKeyring() throws {
+        var state = try makeState(role: .partner)
+        state.earlierSecrets = [EarlierSecret(epoch: 1, secret: "s1", roster: [])]
+        #expect(state.keyringTeam.earlierSecrets?.count == 1)
+        state.role = .coordinator
+        #expect(state.keyringTeam.earlierSecrets?.isEmpty == true)
+    }
+
+    @Test func aTeamSavedBeforeRemovalStillLoads() throws {
+        var state = try makeState(role: .partner)
+        state.removal = PendingRemoval(removed: ["x"], oldSecret: "o", secret: "n", epoch: 2, roster: [],
+                                       readers: ["m": ["d": "r"]])
+        state.syncExtended = true
+        let data = try JSONEncoder().encode(state)
+        #expect(try JSONDecoder().decode(GroupState.self, from: data) == state)
+
+        // Without the fields added since.
+        var object = try JSONDecoder().decode([String: JSONValue].self, from: data)
+        for key in ["removal", "earlierSecrets", "earlierCheckedAt", "rekeyBundle", "syncExtended"] { object[key] = nil }
+        let old = try JSONDecoder().decode(GroupState.self, from: try JSONEncoder().encode(object))
+        #expect(old.removal == nil)
+        #expect(old.syncExtended == nil)
+        #expect(old.myId == state.myId)
+    }
+
+    @Test func restoringStampsEverythingNewerAndKeepsTombstones() {
+        let device = "restorer"
+        let old = Stamp(100, 0, "a")
+        let row: [String: JSONValue] = ["title": .string("Old")]
+        // Now: e1 changed, e2 added since the backup, e3 deleted before the backup.
+        let current = LocalChanges(changes: [
+            ItemChange(op: ItemChange.upsert, table: "events", key: "e1", stamp: Stamp(500, 0, "a"), row: ["title": .string("New")]),
+            ItemChange(op: ItemChange.upsert, table: "events", key: "e2", stamp: Stamp(600, 0, "a"), row: row),
+            ItemChange(op: ItemChange.delete, table: "events", key: "e3", stamp: Stamp(700, 0, "a"), row: nil)
+        ], weddingDate: WeddingDateValue(date: "2027-05-01", stamp: Stamp(800, 0, "a")), upToSeq: 3)
+        let backup = SnapshotPayload(group: GroupRecord(method: .server, server: nil, createdAt: 1), epoch: 1, roster: [], changes: [
+            ItemChange(op: ItemChange.upsert, table: "events", key: "e1", stamp: old, row: row)
+        ], weddingDate: WeddingDateValue(date: "2027-04-17", stamp: old))
+
+        let result = GroupClient.restoredPlan(current: current, backup: backup, now: 50, deviceID: device)
+        let fresh = Stamp(801, 0, device)
+        #expect(result.changes.allSatisfy { $0.stamp == fresh })
+        #expect(result.changes.first { $0.key == "e1" }?.row == row)
+        #expect(result.changes.first { $0.key == "e2" }?.isDelete == true)
+        #expect(result.changes.contains { $0.key == "e3" } == false)
+        #expect(result.kept.map(\.key) == ["e3"])
+        #expect(result.kept.first?.stamp == Stamp(700, 0, "a"))
+        #expect(result.weddingDate == WeddingDateValue(date: "2027-04-17", stamp: fresh))
+    }
+
+    // MARK: Sync ends after the wedding (R11.4f)
+
+    @Test func syncStopsAtTheEndOfThe15thDay() throws {
+        // The protocol's example: a wedding on 17 April 2027 syncs until the end of Sunday 2 May.
+        let calendar = Calendar(identifier: .gregorian)
+        let last = try #require(SyncEnd.lastDay(wedding: "2027-04-17", extended: false))
+        #expect(DayText.text(from: last) == "2027-05-02")
+        #expect(DayText.text(from: try #require(SyncEnd.lastDay(wedding: "2027-04-17", extended: true))) == "2027-06-01")
+        let stops = try #require(SyncEnd.stopsAt(wedding: "2027-04-17", extended: false))
+        #expect(!SyncEnd.hasEnded(wedding: "2027-04-17", extended: false, now: stops.addingTimeInterval(-1)))
+        #expect(SyncEnd.hasEnded(wedding: "2027-04-17", extended: false, now: stops))
+        #expect(!SyncEnd.hasEnded(wedding: "2027-04-17", extended: true, now: stops))
+        #expect(!SyncEnd.hasEnded(wedding: nil, extended: false, now: .distantFuture))
+        #expect(SyncEnd.daysLeft(wedding: "2027-04-17", extended: false, now: last) == 0)
+
+        // Reminders on the 1st, 8th, 12th, 14th and 15th days after the wedding.
+        let days = SyncEnd.reminders(wedding: "2027-04-17", extended: false).map { DayText.text(from: $0.date) }
+        #expect(days == ["2027-04-18", "2027-04-25", "2027-04-29", "2027-05-01", "2027-05-02"])
+        let firstReminder = try #require(SyncEnd.reminders(wedding: "2027-04-17", extended: false).first)
+        #expect(firstReminder.daysLeft == 14)
+        #expect(calendar.component(.hour, from: firstReminder.date) == SyncEnd.reminderHour)
+    }
+
+    private func makeState(role: TeamRole) throws -> GroupState {
+        GroupState(group: GroupRecord(method: .server, server: "https://a.example", createdAt: 1), myId: "m",
+                   deviceId: "d", role: role, signingPrivate: "", signingPublic: "", agreementPrivate: "",
+                   agreementPublic: "", deviceSigningPrivate: "", deviceSigningPublic: "", accountId: "acc",
+                   deviceSecret: "", inboxSecret: "", groupSecret: "g")
     }
 }
