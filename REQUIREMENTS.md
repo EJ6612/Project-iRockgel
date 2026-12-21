@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.5.1.
+version 0.5.2.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -202,7 +202,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.4c | No Google or Apple push services | ✅ Done | Sync only asks the Rockgel server; no push service is used |
 | R11.4d | Changes queue while offline and can sync over Wi-Fi meanwhile | 🚧 In progress | Changes wait in an outbox on the phone until they reach the server (Built; not yet run offline). Wi-Fi sync not built yet (R13) |
 | R11.4e | Carries all planning data, only changes, latest change wins | 🚧 In progress | Every table of the plan, sent as changes only, with the latest change winning; tested in unit tests (Built; new, renamed and deleted events, vendors and categories reached the other phone both ways, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Vendors' shares come later |
-| R11.4f | Sync stops 15 days after the wedding, with reminders and one 30-day extension | 🚧 In progress | Syncing stops at the end of the 15th day after the wedding, or the 45th after a partner's Keep Syncing 30 More Days on the Sharing screen or in the reminder; partners and the coordinator get reminders 14, 7, 3, 1 and 0 days before. At the end the phone syncs once more, deletes the team's mailboxes and its inbox, and keeps the plan (Built; the end date and extending checked against a local Rockgel server in the iOS 26.3 simulator, dates tested in unit tests; reminders and the end itself not yet run). The Android app doesn't stop sync yet |
+| R11.4f | Sync stops 15 days after the wedding, with reminders and one 30-day extension | 🚧 In progress | Syncing stops at the end of the 15th day after the wedding, or the 45th after a partner's Keep Syncing 30 More Days on the Sharing screen or in the reminder; partners and the coordinator get reminders 14, 7, 3, 1 and 0 days before. At the end the phone syncs once more, deletes the team's mailboxes and its inbox, and keeps the plan Saving a wedding date that would end syncing at once asks first, and a team can't be started after its sync would have ended (Built; the end date, extending and the end itself checked against a local Rockgel server in the iOS 26.3 simulator, dates tested in unit tests; reminders not yet seen going off). The Android app doesn't stop sync yet |
 | R11.5a | Each member shares their name; "Paired with [name]" | ✅ Done | Each member shares their name, and a partner sees "Paired with [name]" (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
 | R11.5b | Older installs: the first partner name becomes your own | 🚧 In progress | A phone that has no name of its own uses its first partner name (Built; not yet run in Xcode) |
 | R11.5c | Coordinator, viewers and vendors listed by name and role | ✅ Done | Sharing lists every member by name and role (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |

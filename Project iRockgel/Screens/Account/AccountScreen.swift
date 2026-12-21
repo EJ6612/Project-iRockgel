@@ -770,7 +770,7 @@ private struct ChangePasswordSheet: View {
 // MARK: - Times
 
 /// Times and names as the server gives them, shown in the user's own way.
-enum ServerTime {
+nonisolated enum ServerTime {
     private static let utc = TimeZone(identifier: "UTC")!
 
     /// A day, "2026-12-20", or the day of an RFC 3339 time.

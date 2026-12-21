@@ -131,6 +131,10 @@ final class TeamManager {
         launch("Starting your wedding team…") {
             guard self.state == nil else { return }
             guard let account = self.accounts.account else { throw Problem("Sign in or create an account first.") }
+            // A team made after its sync would have ended would end at its first sync (SRS R11.4f).
+            if SyncEnd.hasEnded(wedding: self.plan.weddingDateText, extended: false, now: .now) {
+                throw Problem("Your wedding was more than 15 days ago, and online sync stops 15 days after it, so a new team would stop at once. Share a backup file instead.")
+            }
             _ = try await RockgelServer.check(typed: account.server)
             self.plan.scan()
             let state = try await GroupClient.createServerGroup(account: account, name: self.plan.myName,
@@ -148,6 +152,10 @@ final class TeamManager {
         inviteProgress = [:]
         publishRole()
         updateSyncEndReminders()
+        // Partners and the coordinator get the sync-end reminders (SRS R11.4f).
+        if state.role == .partner || state.role == .coordinator {
+            Task { await NotificationAccess.requestIfUndecided() }
+        }
     }
 
     // MARK: Inviting (SRS R11.2)
@@ -415,7 +423,7 @@ final class TeamManager {
            }) {
             accounts.update(updated)
         }
-        notice = "Syncing with the wedding team stopped after the wedding. The plan stays on this phone."
+        // The Sharing screen's ended section says why (SRS R11.1g).
     }
 
     // MARK: Removing (SRS R11.6f)

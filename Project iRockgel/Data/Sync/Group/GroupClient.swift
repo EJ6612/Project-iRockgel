@@ -882,7 +882,7 @@ final class GroupClient {
             guard state.role == .partner else { throw InviteNotAllowed(reason: .notAllowed) }
             guard memberID != state.myId else { return }
             // Up to date first, so the team cloud for the new mailbox is complete.
-            try await syncLocked(plan: plan)
+            _ = try await syncLocked(plan: plan)
             guard !state.removed, state.removal == nil, let target = state.member(memberID) else { return }
             if target.role == .vendor { throw InviteNotAllowed(reason: .notYetSupported) }
             try await startRemoval([memberID], plan: plan)
@@ -1312,7 +1312,7 @@ final class GroupClient {
         try await lock.run {
             guard state.role == .partner else { throw InviteNotAllowed(reason: .notAllowed) }
             // Up to date first, so every item now in the plan gets its tombstone.
-            try await syncLocked(plan: plan)
+            _ = try await syncLocked(plan: plan)
             guard !state.removed else { return }
             guard let epoch = backup.epoch else { throw CloudRestoreProblem.unreadable }
             let secret: GroupSecret

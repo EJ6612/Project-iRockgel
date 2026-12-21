@@ -11,7 +11,7 @@ import Foundation
 ///
 /// With no time zone, an event at 3:00 PM stays at 3:00 PM wherever the
 /// phone is, which is what a wedding schedule should do.
-enum LocalDateTimeText {
+nonisolated enum LocalDateTimeText {
     /// That date and time in the phone's time zone, or nil for unreadable
     /// text.
     static func date(from text: String) -> Date? {

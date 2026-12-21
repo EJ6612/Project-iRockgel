@@ -7,7 +7,7 @@ import SwiftUI
 
 /// A member's role in a wedding team's sync group (SRS R11.1a), with the
 /// raw values the sync protocol uses in the roster.
-enum TeamRole: String, CaseIterable, Identifiable {
+nonisolated enum TeamRole: String, CaseIterable, Identifiable {
     /// One of the couple: full editing.
     case partner
     /// The Day-of Coordinator: the same editing as the partners.
@@ -42,7 +42,7 @@ enum TeamRole: String, CaseIterable, Identifiable {
 }
 
 /// The names under which the team settings are saved in `UserDefaults`.
-enum TeamKeys {
+nonisolated enum TeamKeys {
     /// `TeamRole` raw value of this phone's member, if it's in a team.
     static let role = "team_role"
     /// The Rockgel server chosen on the Sharing screen (SRS R11.11a), or

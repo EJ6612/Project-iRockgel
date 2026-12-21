@@ -234,7 +234,7 @@ enum BackupID {
 /// Checks the ISO date and time text in backups, without a calendar or time
 /// zone: a day "2027-04-17", a time "15:30" or "15:30:45", and a date-time
 /// "2027-04-17T15:30".
-enum LocalText {
+nonisolated enum LocalText {
     static func isDay(_ text: String) -> Bool {
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
@@ -280,6 +280,6 @@ enum LocalText {
     }
 }
 
-private extension Character {
+private nonisolated extension Character {
     var isASCIIDigit: Bool { ("0"..."9").contains(self) }
 }

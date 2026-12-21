@@ -39,7 +39,7 @@ enum RockgelServer {
     /// A server address in the form the apps compare and store, e.g.
     /// "https://rockgel.example.com" (lower-case host, no final "/"), or nil
     /// if it isn't an HTTPS address. Matches Android's `normalizeServer`.
-    static func normalize(_ address: String) -> String? {
+    nonisolated static func normalize(_ address: String) -> String? {
         var trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         while trimmed.hasSuffix("/") { trimmed.removeLast() }
         guard let components = URLComponents(string: trimmed),

@@ -72,8 +72,8 @@ nonisolated enum SyncEnd {
 /// The sync-end reminders on partners' and the coordinator's phones
 /// (SRS R11.4f), scheduled on the phone like other reminders.
 enum SyncEndReminders {
-    static let category = "sync-end"
-    static let extendAction = "keep-syncing"
+    nonisolated static let category = "sync-end"
+    nonisolated static let extendAction = "keep-syncing"
     private static let prefix = "sync-end-"
 
     /// Registers the reminder's "Keep syncing 30 more days" action.
