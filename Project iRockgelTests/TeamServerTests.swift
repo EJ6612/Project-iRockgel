@@ -86,8 +86,10 @@ struct TeamServerTests {
     }
 
     /// The partner invites a viewer, who asks to join; the partner approves.
-    private func join(_ name: String, partner: Phone, role: TeamRole = .viewer) async throws -> Phone {
-        let phone = try Phone(name: name)
+    /// `profile`: the phone's own name, when it isn't the one typed to join.
+    private func join(_ name: String, profile: String? = nil, partner: Phone,
+                      role: TeamRole = .viewer) async throws -> Phone {
+        let phone = try Phone(name: profile ?? name)
         let account = role == .viewer ? nil : try await makeAccount(phone)
         let link = try await partner.client!.createInvite(role: role)
         let pending = try await GroupJoin.start(link: link, name: name, deviceID: phone.deviceID, account: account)
@@ -179,6 +181,25 @@ struct TeamServerTests {
         // The restore is itself in the team cloud, for a phone that loads it later.
         try await partner.sync()
         #expect(partner.state?.cloudPending == false)
+    }
+
+    // A coordinator whose Profile has the couple's names joins as "Sam": the
+    // first syncs keep that name, and a later change of their own name still
+    // reaches the team (SRS R11.5a).
+    @Test func theNameTypedWhenJoiningStays() async throws {
+        let (partner, _) = try await makePartner()
+        let coordinator = try await join("Sam", profile: "Pat", partner: partner, role: .coordinator)
+        try await coordinator.sync()
+        try await partner.sync()
+        let id = try #require(coordinator.state?.myId)
+        #expect(coordinator.state?.me?.name == "Sam")
+        #expect(partner.state?.member(id)?.name == "Sam")
+
+        coordinator.defaults.set("Samira", forKey: StorageKeys.partnerOneName)
+        try await coordinator.sync()
+        try await partner.sync()
+        #expect(coordinator.state?.me?.name == "Samira")
+        #expect(partner.state?.member(id)?.name == "Samira")
     }
 
     @Test func aPartnerWhoLeavesIsRemovedByTheOther() async throws {

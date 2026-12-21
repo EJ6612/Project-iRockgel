@@ -471,15 +471,24 @@ final class GroupClient {
         return local.changes.count
     }
 
-    // The user changed their own name: tell the team (SRS R11.5a).
+    // The user changed their own name: tell the team (SRS R11.5a). Only a
+    // change counts: the name typed when joining may differ from this
+    // phone's own, such as a coordinator's whose Profile has the couple's.
     private func shareOwnName(plan: PlanSync) async throws {
         guard var me = state.me else { return }
         let name = String(plan.myName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameCharacters))
-        guard !name.isEmpty, name != me.name else { return }
+        guard !name.isEmpty, name != state.profileName else { return }
+        guard state.profileName != nil, name != me.name else {
+            update { $0.profileName = name }
+            return
+        }
         me.name = name
         try await sendToGroup(.roster(try .of(RosterPayload.update, me)))
         let updated = me
-        update { $0.roster = $0.roster.map { $0.id == updated.id ? updated : $0 } }
+        update {
+            $0.roster = $0.roster.map { $0.id == updated.id ? updated : $0 }
+            $0.profileName = name
+        }
     }
 
     private func fetchGroup(plan: PlanSync) async throws -> Int {

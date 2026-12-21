@@ -103,6 +103,23 @@ struct AccountTests {
                 == server + "/privacy")
     }
 
+    // A reinstalled phone loses UserDefaults but keeps the Keychain, with the
+    // account and team that know it by its id: changes stamped with a new id
+    // would be dropped by the team as not this phone's own (SRS R11.6e).
+    @Test func aReinstalledPhoneKeepsItsDeviceID() {
+        let kept = GroupCrypto.b64(Data(repeating: 1, count: 16))
+        let account = GroupCrypto.b64(Data(repeating: 2, count: 16))
+        let team = GroupCrypto.b64(Data(repeating: 3, count: 16))
+        let saved = GroupCrypto.b64(Data(repeating: 4, count: 16))
+        #expect(DeviceIdentity.choose(kept: kept, account: account, team: team, saved: saved) == kept)
+        #expect(DeviceIdentity.choose(kept: nil, account: account, team: team, saved: saved) == account)
+        #expect(DeviceIdentity.choose(kept: "not an id", account: nil, team: team, saved: saved) == team)
+        #expect(DeviceIdentity.choose(kept: nil, account: nil, team: nil, saved: saved) == saved)
+        let made = DeviceIdentity.choose(kept: nil, account: nil, team: nil, saved: nil)
+        #expect((try? GroupCrypto.unb64(made, length: 16)) != nil)
+        #expect(made != DeviceIdentity.choose(kept: nil, account: nil, team: nil, saved: nil))
+    }
+
     @Test func serverTimes() {
         #expect(ServerTime.day("2026-12-20") != nil)
         #expect(ServerTime.day("2026-12-20T23:59:00Z") == ServerTime.day("2026-12-20"))

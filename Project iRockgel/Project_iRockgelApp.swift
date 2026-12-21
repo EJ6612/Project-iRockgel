@@ -18,6 +18,12 @@ struct Project_iRockgelApp: App {
 
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Before anything stamps a change: a reinstalled phone keeps the id
+        // its account and team know it by.
+        DeviceIdentity.settle()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.5.4.
+version 0.5.5.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -25,7 +25,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 <!-- summary:start -->
 | | ✅ Done | 🚧 In progress | ⬜ Not started |
 |---|---|---|---|
-| Launch day requirements | 82 | 71 | 20 |
+| Launch day requirements | 91 | 62 | 20 |
 | Stretch requirements | 0 | 0 | 38 |
 
 **Launch day requirements**
@@ -41,8 +41,8 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | [R7](#r7--checklists) | Checklists | ✅ Done | 4 of 4 |
 | [R8](#r8--links-between-events-vendors-and-checklists) | Links between events, vendors and checklists | ✅ Done | 4 of 4 |
 | [R9](#r9--notifications-and-reminders) | Notifications and reminders | ✅ Done | 7 of 7 |
-| [R10](#r10--backup-and-restore) | Backup and restore | 🚧 In progress | 0 of 8 |
-| [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 13 of 50 |
+| [R10](#r10--backup-and-restore) | Backup and restore | ✅ Done | 8 of 8 |
+| [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 14 of 50 |
 | [R12](#r12--accounts-and-web-portal) | Accounts and web portal | 🚧 In progress | 1 of 24 |
 | [R13](#r13--wi-fi-sync) | Wi-Fi sync | 🚧 In progress | 17 of 26 |
 | [R14](#r14--privacy-and-offline-use) | Privacy and offline use | 🚧 In progress | 5 of 8 |
@@ -166,27 +166,27 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| R10.1 | Back up everything to a .zip in the documented format | 🚧 In progress | Built. Backed up and saved to Files in the iOS 26.3 and 18.6 simulators. The format code is tested on Linux against files from Python and Java; wedding colours from a restored backup are kept and written back |
-| R10.2 | Restore during setup or any time; a failed restore changes nothing | 🚧 In progress | Built. Restoring from Backup & Restore works in the iOS 26.3 and 18.6 simulators; restoring during setup and a failed restore not yet run in Xcode. Everything is checked before one save, which is rolled back if it fails |
-| R10.3 | Restores its own and older format versions, refuses newer | 🚧 In progress | Built; not yet run in Xcode |
-| R10.4 | Says why a backup can't be restored | 🚧 In progress | Built; not yet run in Xcode. Not a backup, newer version, wrong code and damaged each have a message |
-| R10.5 | Encrypted by default with the 24-character recovery code; opting out needs confirming | 🚧 In progress | Built. Encrypted backups made and restored with the phone's own code in the simulators; typing another phone's code not yet run in Xcode. The code is in the keychain; a typed code that works becomes the phone's |
-| R10.6 | Automatic backups to a chosen folder, daily or weekly, 5 kept | 🚧 In progress | Built; not yet run in Xcode. iOS has no timer, so one is made when the app opens and a backup is due |
-| R10.7 | Tells the user they can share a backup file | 🚧 In progress | Built; shows on Backup & Restore in the simulators |
-| R10.8 | A backup from either app restores in the other | 🚧 In progress | Files made the way Android makes them (Java ZipOutputStream, javax.crypto) open, and iOS files open with Java and Python; not yet tried between the two apps |
+| R10.1 | Back up everything to a .zip in the documented format | ✅ Done | A .zip with manifest.json and data.json(.enc), as docs/backup-format.md describes (Built; backed up to Files in the iOS 26.3 and 18.6 simulators, and a backup from this app restored in the Android app 0.5.0 in an Android 11 emulator) |
+| R10.2 | Restore during setup or any time; a failed restore changes nothing | ✅ Done | Restore from a Backup during setup and on Backup & Restore; everything is checked before one save, which is rolled back if it fails (Built; restoring during setup and any time, and failed restores changing nothing, run in the iOS 26.3 simulator) |
+| R10.3 | Restores its own and older format versions, refuses newer | ✅ Done | Restores format version 1, the only one so far, and refuses newer ones (Built; a version 2 file refused in the iOS 26.3 simulator) |
+| R10.4 | Says why a backup can't be restored | ✅ Done | Not a backup, newer version, damaged and wrong code each have a message ending "Nothing was changed" (Built; each seen in the iOS 26.3 simulator). Encrypted data that was damaged asks for the code, as AES-GCM can't tell damage from a wrong key |
+| R10.5 | Encrypted by default with the 24-character recovery code; opting out needs confirming | ✅ Done | Encrypted by default with the phone's 24-character recovery code, kept in the keychain; turning it off asks first; a backup from another phone asks for its code, and one that works becomes this phone's (Built; the Android app's backup opened with its code, a wrong code refused, and turning encryption off asking first, in the iOS 26.3 simulator) |
+| R10.6 | Automatic backups to a chosen folder, daily or weekly, 5 kept | ✅ Done | Daily or weekly into a chosen folder; iOS has no timer, so one is made when the app opens and a backup is due, and the 5 newest are kept (Built; choosing Daily, a due backup on opening and keeping 5 run in the iOS 26.3 simulator) |
+| R10.7 | Tells the user they can share a backup file | ✅ Done | Backup & Restore says a backup file can be sent to anyone with the app, with the recovery code given separately (Built; seen in the iOS 26.3 simulator) |
+| R10.8 | A backup from either app restores in the other | ✅ Done | A backup made by the Android app 0.5.0 restored here, and one made here restored in the Android app, each with the other's events (Built; checked between the iOS 26.3 simulator and an Android 11 emulator) |
 
 ### R11 | Sharing, online sync and the team cloud
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| R11.1a | Roles: Partner, Day-of Coordinator, Viewer, Vendor | 🚧 In progress | A partner starts the team and invites a partner, the coordinator or viewers. Starting a team, a viewer joining and a second partner joining from Android checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator; the coordinator joining not yet run; vendors come later |
+| R11.1a | Roles: Partner, Day-of Coordinator, Viewer, Vendor | 🚧 In progress | A partner starts the team and invites a partner, the coordinator or viewers. Starting a team, a viewer joining, a second partner joining from Android, and this phone joining an Android team as the coordinator, whose changes then reached the Android partner and back, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator; vendors come later |
 | R11.1b | Role limits, with open invites counted | 🚧 In progress | Two partners and one coordinator, counting open invites: a full role can't be invited (Built; not yet run in Xcode) |
 | R11.1c | Who may invite, remove and change roles | 🚧 In progress | Only partners invite, approve and remove members, by swiping a member on the Sharing screen (Built; removing a viewer checked against a local Rockgel server in the iOS 26.3 simulator, from the app's integration test). Changing roles and the coordinator's vendor rights not built yet |
 | R11.1d | Viewers' and vendors' phones are view-only | 🚧 In progress | Every screen hides or disables adding, editing, deleting, ticking items and restoring when the role is viewer or vendor; a viewer's phone checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators. Vendors can't join yet |
 | R11.1e | Sync method chosen when the group is created, fixed for life | 🚧 In progress | A team made on the Sharing screen syncs online, and the method can't be changed; Wi-Fi-only teams not built yet (R13) |
 | R11.1f | Any member can leave; the plan stays | 🚧 In progress | Leave the Team, after a confirmation; the plan stays. A partner or coordinator who leaves tells the team, and a partner's phone then moves the team to a new secret without them; a partner removes a viewer who left from the Sharing screen (Built; a viewer leaving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, a second partner leaving in the integration test). Vendors can't join yet |
 | R11.1g | Removed or signed-out devices say so and stop syncing | 🚧 In progress | A phone that left, was removed or was signed out says so on the Sharing screen and stops syncing. A removed phone finds its team's mailbox gone, so, as the protocol says, it can't tell removal from the team's data being deleted and says either (Built; leaving and removal checked against a local Rockgel server in the iOS 26.3 simulator) |
-| R11.1h | A lost or new device signs in and is back in the team | 🚧 In progress | Signing in finds the team in the account's keyring and joins it again as a new device (Built; not yet run in Xcode) |
+| R11.1h | A lost or new device signs in and is back in the team | 🚧 In progress | Signing in finds the team in the account's keyring and joins it again as a new device. The phone's device id is kept in the Keychain with the account and team, so a reinstalled phone still stamps its changes with the id they know; before, the team dropped them as not its own (Built; the reinstalled phone's changes reaching the Android app checked in the iOS 26.3 simulator; signing in on a new device not yet run) |
 | R11.2a | Join in person by scanning the invite's QR code | 🚧 In progress | Each invite shows a QR code, and I Have an Invite scans one with the camera (VisionKit). The code shows in the simulators; scanning needs a real iPhone and is not yet tried |
 | R11.2b | Invite link from afar, secret after the "#" | ✅ Done | Share or copy the invite link; the secret after the "#" never reaches the server (Built; viewers and a partner joined from links, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
 | R11.2c | "I have an invite" during setup | ⬜ Not started | I Have an Invite is on the Sharing screen; not yet offered during setup |
@@ -203,7 +203,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.4d | Changes queue while offline and can sync over Wi-Fi meanwhile | 🚧 In progress | Changes wait in an outbox on the phone until they reach the server, and travel over Wi-Fi to any member's phone meanwhile (Built; not yet run offline) |
 | R11.4e | Carries all planning data, only changes, latest change wins | 🚧 In progress | Every table of the plan, sent as changes only, with the latest change winning; tested in unit tests (Built; new, renamed and deleted events, vendors and categories reached the other phone both ways, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Vendors' shares come later |
 | R11.4f | Sync stops 15 days after the wedding, with reminders and one 30-day extension | 🚧 In progress | Syncing stops at the end of the 15th day after the wedding, or the 45th after a partner's Keep Syncing 30 More Days on the Sharing screen or in the reminder; partners and the coordinator get reminders 14, 7, 3, 1 and 0 days before. At the end the phone syncs once more, deletes the team's mailboxes and its inbox, and keeps the plan Saving a wedding date that would end syncing at once asks first, and a team can't be started after its sync would have ended (Built; the end date, extending and the end itself checked against a local Rockgel server in the iOS 26.3 simulator, dates tested in unit tests; reminders not yet seen going off). The Android app doesn't stop sync yet |
-| R11.5a | Each member shares their name; "Paired with [name]" | ✅ Done | Each member shares their name, and a partner sees "Paired with [name]" (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
+| R11.5a | Each member shares their name; "Paired with [name]" | ✅ Done | Each member shares their name, and a partner sees "Paired with [name]". Joining asks for your name, filled in with this phone's own, and the team keeps the name typed; a later change of your own name still reaches the team (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
 | R11.5b | Older installs: the first partner name becomes your own | 🚧 In progress | A phone that has no name of its own uses its first partner name (Built; not yet run in Xcode) |
 | R11.5c | Coordinator, viewers and vendors listed by name and role | ✅ Done | Sharing lists every member by name and role (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.6a | End-to-end encrypted and authenticated; proof of membership first | 🚧 In progress | Every message is encrypted (AES-GCM) and signed (ECDSA) to the protocol, and the server checks membership first; tested in unit tests, between the iOS simulators and with the Android app (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Forged messages not yet tried |
@@ -220,7 +220,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.7e | Server keeps one backup per changed day, 3 kept | ➖ Server | See the server repository |
 | R11.7f | Backup & restore lists team cloud backups; a partner can restore one | ✅ Done | Backup & Restore lists the team cloud's backups for a partner, who can restore one for everyone after a confirmation; every phone then loads it and says so (Built; restoring checked against a local Rockgel server in the iOS 26.3 simulator, and reaching a viewer's phone in the integration test) |
 | R11.7g | Partners' keyrings keep earlier secrets while their backups exist | 🚧 In progress | A partner's phone and keyring keep each earlier secret with its roster, and drop it once the server keeps 3 backups and none is from its epoch (Built; restoring a backup from before a new secret checked against a local Rockgel server in the integration test; dropping not yet run) |
-| R11.7h | Team cloud from either app opens in the other | 🚧 In progress | An Android phone joining an iOS team loads its plan (Built; checked and with the Android app in an Android 11 emulator); iOS joining an Android team not yet tried |
+| R11.7h | Team cloud from either app opens in the other | ✅ Done | An Android phone joining an iOS team loads its plan, and this phone joining an Android team loads that plan (Built; both checked against a local Rockgel server in the iOS 26.3 simulator and with the Android app 0.5.0 in an Android 11 emulator) |
 | R11.7i | Team cloud deleted with the group's data; devices keep their plan | 🚧 In progress | The last member leaving, or sync ending after the wedding, deletes the team's mailbox, and with it the team cloud; the plan stays on the phone (Built; not yet run in Xcode) |
 | R11.8 | The Rockgel server and its API | ➖ Server | [Rockgel-Server](https://github.com/EJ6612/Rockgel-Server) |
 | R11.9 | Keeping data short on the server | ➖ Server | |

@@ -17,6 +17,13 @@ final class Project_iRockgelUITestsLaunchTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    // Each configuration may turn the simulator to landscape: turn it back, so
+    // the simulator isn't left sideways after the tests.
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     @MainActor
     func testLaunch() throws {
         let app = XCUIApplication()

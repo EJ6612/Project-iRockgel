@@ -136,6 +136,9 @@ nonisolated struct GroupState: Codable, Equatable, Sendable {
     var rekeyBundle: RekeyBundlePayload?
     /// A partner kept syncing on for 30 more days (SRS R11.4f).
     var syncExtended: Bool?
+    /// This phone's own name as the team last heard it from here: nil until
+    /// the first sync, so the name typed when joining stays (SRS R11.5a).
+    var profileName: String?
 
     init(group: GroupRecord, myId: String, deviceId: String, role: TeamRole, signingPrivate: String,
          signingPublic: String, agreementPrivate: String, agreementPublic: String, deviceSigningPrivate: String,
