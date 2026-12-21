@@ -6,7 +6,6 @@
 import Foundation
 import Network
 import UIKit
-import UserNotifications
 
 /// What a team Wi-Fi sync is doing, for the Sharing screen.
 enum TeamWifiStatus: Equatable {
@@ -66,6 +65,9 @@ final class TeamWifiSync {
     private(set) var status: TeamWifiStatus = .idle
     private var run: Task<Void, Never>?
     private var current: Run?
+    /// Counts runs, so a stopped run's ending leaves a newer one alone.
+    private var generation = 0
+    private var background = UIBackgroundTaskIdentifier.invalid
 
     var isRunning: Bool { run != nil }
 
@@ -80,40 +82,40 @@ final class TeamWifiSync {
     /// Starts a run, unless one is under way. `onFinished` is called after it, with what it did.
     func start(offline: Bool = false, onFinished: @escaping (TeamWifiStatus) async -> Void = { _ in }) {
         guard run == nil else { return }
-        // Carries on for a while if the user leaves the app (SRS R13.3e).
-        let background = UIApplication.shared.beginBackgroundTask(withName: "Wi-Fi sync")
+        generation += 1
+        let mine = generation
+        status = .searching(endsAt: Date().addingTimeInterval(Self.searchSeconds), synced: [], applied: 0,
+                            offline: offline)
+        // Carries on for as long as iOS allows if the user leaves the app (SRS R13.3e); stops when it runs out.
+        background = UIApplication.shared.beginBackgroundTask(withName: "Wi-Fi sync") { [weak self] in
+            MainActor.assumeIsolated { self?.stop() }
+        }
         run = Task {
             let result = await runOnce(offline: offline)
+            guard generation == mine else { return }
             current = nil
             run = nil
-            if !Task.isCancelled {
-                status = result
-                await onFinished(result)
-                // The user left the app while it ran: tell them how it went (SRS R13.3e).
-                if UIApplication.shared.applicationState != .active { notify(result) }
-            }
-            if background != .invalid { UIApplication.shared.endBackgroundTask(background) }
+            status = result
+            endBackground()
+            await onFinished(result)
         }
     }
 
-    static let notificationID = "wifi-sync"
-
-    private func notify(_ result: TeamWifiStatus) {
-        guard let summary = result.summary else { return }
-        let content = UNMutableNotificationContent()
-        content.title = "Wi-Fi Sync"
-        content.body = summary
-        UNUserNotificationCenter.current().add(
-            UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: nil))
+    private func endBackground() {
+        guard background != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(background)
+        background = .invalid
     }
 
     /// Stops a run under way.
     func stop() {
+        generation += 1
         current?.stop()
         run?.cancel()
         run = nil
         current = nil
         status = .idle
+        endBackground()
     }
 
     func dismiss() {
@@ -138,6 +140,7 @@ final class TeamWifiSync {
         guard !others.isEmpty else {
             return .failed("No one else is in your wedding team yet. Invite them below, then sync over Wi-Fi.")
         }
+        guard !Task.isCancelled else { return .idle }
         let run = Run(owner: self, team: team, plan: plan, keys: keys, offline: offline)
         current = run
         do {
@@ -233,6 +236,8 @@ final class TeamWifiSync {
 
         // Applies one connection's outcome.
         private func finish(_ outcome: WifiExchange.Outcome, service: String?) async {
+            // Stopped, perhaps because this phone left the team: nothing more is applied.
+            guard !stopped else { return }
             if let service { doneServices.insert(service) }
             let result = await team.finishWifi(outcome, plan: plan)
             applied += result.applied
@@ -275,6 +280,7 @@ final class TeamWifiSync {
             outgoing += 1
             defer { outgoing -= 1 }
             while timeLeft && !allSynced && !doneServices.contains(service) {
+                // After a move to a new group secret, the old tag may no longer be looked for.
                 guard let key = keys.lookFor[tag] else { return }
                 let stream: NetworkStream
                 do {

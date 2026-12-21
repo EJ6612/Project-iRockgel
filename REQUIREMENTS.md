@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.5.3.
+version 0.5.4.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -282,7 +282,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R13.3b | Sync now offers Wi-Fi when the server can't be reached | ✅ Done | Sync Now syncs over Wi-Fi by itself when the server can't be reached (Built; not yet run offline) |
 | R13.3c | Looks for 60 seconds, syncs once with each phone, never on its own | ✅ Done | Looks for 60 seconds and syncs once with each phone; ends early once every other device in the roster has synced (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
 | R13.3d | Shows each step with progress, and can be cancelled | ✅ Done | The Sharing screen shows the search with a countdown, who has synced, and the result, with Stop (Built) |
-| R13.3e | Carries on in the background with a notification | 🚧 In progress | Carries on in the background for as long as iOS allows (about 30 seconds) and posts a notification with the result; iOS can't keep the full minute going |
+| R13.3e | Carries on in the background with a notification | 🚧 In progress | Carries on in the background for as long as iOS allows (about 30 seconds), with no notification; iOS can't keep the full minute going |
 | R13.4a | Same data as online sync | ✅ Done | The same envelopes as the group mailbox, and a snapshot for a member away more than 30 days (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
 | R13.4b | Passes changes on exactly as signed | ✅ Done | Envelopes go on byte for byte, still signed by their author (Built) |
 | R13.4c | A change reaches everyone however it travels, applied once | ✅ Done | Each envelope id is applied once; partners' and the coordinator's phones send Wi-Fi changes on to the server (Built; checked by unit tests) |

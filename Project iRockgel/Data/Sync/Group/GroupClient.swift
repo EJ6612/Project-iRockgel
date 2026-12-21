@@ -67,6 +67,8 @@ final class GroupClient {
     private static let wifiHelloLabel = Data("rockgel/wifi/hello/v1".utf8)
     /// `handle`'s answer for a message only the server may vouch for.
     private static let notOverWifi = -1
+    /// `handle`'s answer over Wi-Fi for an envelope that fails its checks: not kept or sent on.
+    private static let rejectedOverWifi = -2
     /// The most payload bytes in one message: a server message is at most
     /// 4 MiB, and base64 adds a third.
     private static let maxPartBytes = 2_000_000
@@ -557,9 +559,11 @@ final class GroupClient {
                 opened = try Envelopes.openMailbox(body, mailboxID: secret.mailboxID, mailboxKey: secret.encryptKey)
             }
         } catch is GroupCrypto.ProtocolError {
-            return 0
+            return viaWifi ? Self.rejectedOverWifi : 0
         }
-        guard opened.epoch == s.epoch, let payload = try? Payload.decode(opened.inner) else { return 0 }
+        guard opened.epoch == s.epoch, let payload = try? Payload.decode(opened.inner) else {
+            return viaWifi ? Self.rejectedOverWifi : 0
+        }
 
         // A device that signed in and has no roster yet: its first snapshot.
         if s.roster.isEmpty {
@@ -587,7 +591,7 @@ final class GroupClient {
             guard let key = sender.deviceSigningKey(opened.deviceID) else { return 0 }
             signingKey = key
         }
-        guard opened.verified(by: signingKey) else { return 0 }
+        guard opened.verified(by: signingKey) else { return viaWifi ? Self.rejectedOverWifi : 0 }
 
         switch payload {
         case .changes(let changes):
@@ -938,7 +942,10 @@ final class GroupClient {
                 for body in received {
                     if state.epoch != epoch || state.removed { break }
                     if log.entry(EnvelopeLog.id(of: body)) != nil { continue }
-                    let handled = (try? await handle(plan: plan, body: body, viaInbox: false, viaWifi: true)) ?? 0
+                    // One that fails its checks is dropped, not logged, so it is never sent on.
+                    guard let handled = try? await handle(plan: plan, body: body, viaInbox: false, viaWifi: true),
+                          handled != Self.rejectedOverWifi
+                    else { continue }
                     // A snapshot is for this connection only: applied, never logged or sent on.
                     if isSnapshot(body) {
                         result.applied += max(0, handled)

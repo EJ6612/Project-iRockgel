@@ -132,6 +132,44 @@ struct WifiSyncTests {
         #expect(back.isEmpty)
     }
 
+    @Test func anEnvelopeTooLargeToKeepDoesntStallTheExchange() async throws {
+        let team = try Team()
+        // Larger than a group mailbox message can be: the other phone skips it, and carries on.
+        let large = Data(repeating: 1, count: 4 * 1024 * 1024 + 1)
+        team.partner.client.log.add(large, epoch: 1, at: 1, received: true)
+        let tag = WifiTags.tag(key: team.secret.wifiKey, hour: 1)
+        let result = try await team.sync(client: team.viewer, server: team.partner, tag: tag)
+        guard case .synced(_, _, _, let received) = result.client else {
+            Issue.record("Not synced: \(result.client)")
+            return
+        }
+        #expect(!received.contains(large))
+    }
+
+    @Test func anEnvelopeThatFailsItsChecksIsNotPassedOn() async throws {
+        let team = try Team()
+        let outcome = WifiExchange.Outcome.synced(member: team.partner.member, device: team.partner.id, name: "Pat",
+                                                  received: [Data("not an envelope".utf8)])
+        _ = await team.viewer.client.finishWifi(outcome, plan: team.viewer.plan)
+        #expect(team.viewer.client.log.entries(epoch: 1).isEmpty)
+    }
+
+    @Test func stoppingThenStartingKeepsTheNewRun() async throws {
+        let team = try Team()
+        let wifi = TeamWifiSync(plan: team.viewer.plan) { team.viewer.client }
+        wifi.start()
+        wifi.stop()
+        wifi.start()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(wifi.isRunning)
+        guard case .searching = wifi.status else {
+            Issue.record("Not searching: \(wifi.status)")
+            return
+        }
+        wifi.stop()
+        #expect(wifi.status == .idle)
+    }
+
     @Test func someoneNotInTheRosterIsRefused() async throws {
         let team = try Team()
         // A removed member still holds the group secret, but isn't in the roster (SRS R13.6b).

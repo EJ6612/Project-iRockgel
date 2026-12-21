@@ -366,7 +366,8 @@ final class WifiExchange {
     // have → have → the server's envelopes → the client's envelopes → done → done.
     private func exchange(_ channel: WifiChannel, theirs: WifiHello, isClient: Bool) async throws -> [Data] {
         let log = client.log
-        let mine = log.entries(epoch: theirs.epoch)
+        // Only envelopes this phone can still send: the other phone waits for each one it lacks.
+        let mine = log.entries(epoch: theirs.epoch).filter { log.hasBody($0.id) }
         let myShort = mine.map { EnvelopeLog.shortID($0.id) }
         let theirShort: Set<String>
         if isClient {
@@ -425,9 +426,10 @@ final class WifiExchange {
             }
             for encoded in bodies {
                 guard let body = try? GroupCrypto.unb64(encoded) else { throw WifiProtocolError("Bad envelope") }
+                // Arrived, even if too large to keep: waiting for it again would never end.
+                missing.remove(EnvelopeLog.shortID(EnvelopeLog.id(of: body)))
                 if body.count > Self.maxEnvelopeBytes { continue }
                 received.append(body)
-                missing.remove(EnvelopeLog.shortID(EnvelopeLog.id(of: body)))
             }
             if received.count > Self.maxEnvelopes { throw WifiProtocolError("Too many envelopes") }
         } while !missing.isEmpty

@@ -67,9 +67,12 @@ final class TeamManager {
         guard let state else { return nil }
         if let client, client.state.myId == state.myId, client.state.group == state.group { return client }
         let made = GroupClient(state, log: EnvelopeLog(folder: Self.logFolder)) { [weak self] next in
+            // A client of a team this phone has since left or replaced changes nothing.
+            guard let self, let current = self.state, current.myId == next.myId, current.group == next.group
+            else { return }
             GroupStore.save(next)
-            self?.state = next
-            self?.publishRole()
+            self.state = next
+            self.publishRole()
         }
         client = made
         return made
@@ -148,6 +151,7 @@ final class TeamManager {
     }
 
     private func adopt(_ state: GroupState) {
+        wifi.stop()
         EnvelopeLog(folder: Self.logFolder).clear()
         client = nil
         GroupStore.save(state)
@@ -441,6 +445,8 @@ final class TeamManager {
 
     // Online sync stopped: the team leaves the keyring, so a phone signing in later doesn't look for it.
     private func syncEnded(_ state: GroupState) async {
+        // Wi-Fi sync stops with online sync (SRS R13.4e).
+        wifi.stop()
         updateSyncEndReminders()
         if let account = accounts.account, state.accountId == account.accountID,
            let updated = try? await Accounts.updateKeyring(account, change: { keyring in

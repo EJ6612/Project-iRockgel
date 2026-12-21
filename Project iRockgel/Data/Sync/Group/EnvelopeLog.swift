@@ -92,6 +92,12 @@ final class EnvelopeLog {
         entries.filter { $0.epoch == epoch && !$0.onMailbox && (!mineOnly || $0.mine) }
     }
 
+    /// True if the body of envelope `id` is still stored.
+    func hasBody(_ id: String) -> Bool {
+        guard folder != nil else { return memoryBodies[id] != nil }
+        return FileManager.default.fileExists(atPath: bodyURL(id).path)
+    }
+
     func body(_ id: String) -> Data? {
         guard folder != nil else { return memoryBodies[id] }
         return try? Data(contentsOf: bodyURL(id))

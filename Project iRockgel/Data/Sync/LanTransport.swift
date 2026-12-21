@@ -37,11 +37,14 @@ final class LanTransport {
     private var browser: NWBrowser?
     private var attributes: [String: String]?
     private var activeHosts: Set<String> = []
+    /// Every connection made or taken, closed on `stop`.
+    private var streams: [NetworkStream] = []
 
     /// Starts listening, announcing `attributes`, and looking for other phones.
     func start(attributes: [String: String]) throws {
         if self.attributes == attributes && listener != nil { return }
-        stop()
+        // Announcing a new tag leaves connections under way alone.
+        stop(closing: false)
         self.attributes = attributes
         var record = attributes
         record[Self.instanceAttribute] = instanceID
@@ -70,12 +73,16 @@ final class LanTransport {
         self.browser = browser
     }
 
-    func stop() {
+    /// Stops announcing and looking. With `closing`, also ends every connection under way.
+    func stop(closing: Bool = true) {
         listener?.cancel()
         browser?.cancel()
         listener = nil
         browser = nil
         attributes = nil
+        guard closing else { return }
+        streams.forEach { $0.close() }
+        streams = []
     }
 
     /// Opens a connection to the phone at `endpoint`.
@@ -83,6 +90,8 @@ final class LanTransport {
     /// - Throws: if it can't be reached within 5 seconds.
     func connect(to endpoint: NWEndpoint) async throws -> NetworkStream {
         let stream = NetworkStream(NWConnection(to: endpoint, using: .tcp), queue: queue)
+        streams.removeAll(where: \.isEnded)
+        streams.append(stream)
         try await stream.open(timeout: Self.connectTimeout)
         return stream
     }
@@ -106,6 +115,8 @@ final class LanTransport {
             return
         }
         let stream = NetworkStream(connection, queue: queue)
+        streams.removeAll(where: \.isEnded)
+        streams.append(stream)
         Task { @MainActor in
             defer {
                 stream.close()
@@ -139,6 +150,14 @@ nonisolated final class NetworkStream: WifiStream, @unchecked Sendable {
         self.queue = queue
     }
 
+    /// True once the connection is closed or failed.
+    var isEnded: Bool {
+        switch connection.state {
+        case .cancelled, .failed: true
+        default: false
+        }
+    }
+
     /// The other phone's address once connected, e.g. "192.168.1.20".
     var remoteHost: String? {
         connection.currentPath?.remoteEndpoint.map(LanTransport.host(of:))
@@ -166,11 +185,16 @@ nonisolated final class NetworkStream: WifiStream, @unchecked Sendable {
         }
     }
 
+    /// Ends the connection if the other phone stops reading.
+    private static let writeTimeout = Duration.seconds(30)
+
     func write(_ data: Data) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            connection.send(content: data, completion: .contentProcessed { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-            })
+        try await withTimeout(Self.writeTimeout) { [connection] in
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                connection.send(content: data, completion: .contentProcessed { error in
+                    if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                })
+            }
         }
     }
 
