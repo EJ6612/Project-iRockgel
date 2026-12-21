@@ -49,6 +49,17 @@ final class TeamManager {
         wifi = TeamWifiSync(plan: PlanSync.shared) { TeamManager.shared.currentClient() }
         state = GroupStore.group()
         pendingJoin = GroupStore.pendingJoin()
+        if var kept = state, !plan.hadRecord {
+            // The app was deleted and installed again: the Keychain kept the
+            // team, but the plan and its change numbers start over. Send this
+            // phone's changes from the start, and load the plan from the team cloud.
+            kept.sentUpToSeq = 0
+            kept.weddingDateSent = 0
+            kept.cloudToLoad = true
+            kept.lastSeen = nil
+            GroupStore.save(kept)
+            state = kept
+        }
         publishRole()
         // The plan's changes are recorded as it's saved, while in a team.
         saveObserver = NotificationCenter.default.addObserver(
@@ -95,13 +106,22 @@ final class TeamManager {
         notice = nil
     }
 
-    /// Runs `work` as one step, turning a failure into a problem.
+    /// Runs `work` as one step, turning a failure into a problem. Steps run
+    /// one at a time: a quiet one is skipped while another runs, and one the
+    /// user asked for waits its turn, so a tap is never lost.
     ///
     /// - Parameter quiet: a check the screen makes by itself: not shown as
     ///   busy, and a dropped connection isn't reported.
     @discardableResult
     private func step(_ label: String?, quiet: Bool = false, _ work: () async throws -> Void) async -> Bool {
-        guard !stepRunning else { return false }
+        if quiet {
+            guard !stepRunning else { return false }
+        } else {
+            if stepRunning { working = label }
+            while stepRunning {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
         stepRunning = true
         if !quiet {
             working = label

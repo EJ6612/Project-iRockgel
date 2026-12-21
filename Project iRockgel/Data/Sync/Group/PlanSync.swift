@@ -74,6 +74,9 @@ final class PlanSync {
     let defaults: UserDefaults
     private let file: URL?
     private var saved = Saved()
+    /// False when there was no record to load: a new install, or one whose
+    /// app was deleted, which keeps its team in the Keychain.
+    private(set) var hadRecord = false
     var now: () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
 
     /// - Parameter file: where the records are kept; nil keeps them in memory (tests).
@@ -84,6 +87,7 @@ final class PlanSync {
         if let file, let data = try? Data(contentsOf: file),
            let loaded = try? JSONDecoder().decode(Saved.self, from: data) {
             saved = loaded
+            hadRecord = true
         }
     }
 
@@ -198,9 +202,12 @@ final class PlanSync {
         var goneEvents = Set<UUID>()
         var goneChecklists = Set<UUID>()
         var models = Models(context: context)
+        // Recorded only once the save works: a stamp kept for a change that
+        // wasn't saved would make the old row look like this phone's edit.
+        var recorded: [String: RowMeta] = [:]
         for (table, change) in ordered {
             let id = Self.id(change.table, change.key)
-            if let local = saved.rows[id], !(change.stamp > local.stamp) { continue }
+            if let local = recorded[id] ?? saved.rows[id], !(change.stamp > local.stamp) { continue }
             let ok: Bool
             if change.isDelete {
                 ok = delete(table, key: change.key, models: &models, goneEvents: &goneEvents,
@@ -212,8 +219,8 @@ final class PlanSync {
                 ok = false
             }
             if ok {
-                saved.rows[id] = RowMeta(table: change.table, key: change.key, stamp: change.stamp, hash: "",
-                                         deleted: change.isDelete, seq: saved.rows[id]?.seq ?? 0)
+                recorded[id] = RowMeta(table: change.table, key: change.key, stamp: change.stamp, hash: "",
+                                       deleted: change.isDelete, seq: saved.rows[id]?.seq ?? 0)
                 applied += 1
             }
         }
@@ -224,6 +231,7 @@ final class PlanSync {
                 context.rollback()
                 return 0
             }
+            saved.rows.merge(recorded) { _, new in new }
             absorb()
         }
 

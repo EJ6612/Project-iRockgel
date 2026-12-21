@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.5.5.
+version 0.5.6.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -186,7 +186,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.1e | Sync method chosen when the group is created, fixed for life | 🚧 In progress | A team made on the Sharing screen syncs online, and the method can't be changed; Wi-Fi-only teams not built yet (R13) |
 | R11.1f | Any member can leave; the plan stays | 🚧 In progress | Leave the Team, after a confirmation; the plan stays. A partner or coordinator who leaves tells the team, and a partner's phone then moves the team to a new secret without them; a partner removes a viewer who left from the Sharing screen (Built; a viewer leaving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, a second partner leaving in the integration test). Vendors can't join yet |
 | R11.1g | Removed or signed-out devices say so and stop syncing | 🚧 In progress | A phone that left, was removed or was signed out says so on the Sharing screen and stops syncing. A removed phone finds its team's mailbox gone, so, as the protocol says, it can't tell removal from the team's data being deleted and says either (Built; leaving and removal checked against a local Rockgel server in the iOS 26.3 simulator) |
-| R11.1h | A lost or new device signs in and is back in the team | 🚧 In progress | Signing in finds the team in the account's keyring and joins it again as a new device. The phone's device id is kept in the Keychain with the account and team, so a reinstalled phone still stamps its changes with the id they know; before, the team dropped them as not its own (Built; the reinstalled phone's changes reaching the Android app checked in the iOS 26.3 simulator; signing in on a new device not yet run) |
+| R11.1h | A lost or new device signs in and is back in the team | 🚧 In progress | Signing in finds the team in the account's keyring and joins it again as a new device. The phone's device id is kept in the Keychain with the account and team, so a reinstalled phone still stamps its changes with the id they know; before, the team dropped them as not its own. A reinstalled phone that kept its team sends its changes from the start and loads the plan from the team cloud (Built; the reinstalled phone's changes reaching the Android app checked in the iOS 26.3 simulator; signing in on a new device not yet run) |
 | R11.2a | Join in person by scanning the invite's QR code | 🚧 In progress | Each invite shows a QR code, and I Have an Invite scans one with the camera (VisionKit). The code shows in the simulators; scanning needs a real iPhone and is not yet tried |
 | R11.2b | Invite link from afar, secret after the "#" | ✅ Done | Share or copy the invite link; the secret after the "#" never reaches the server (Built; viewers and a partner joined from links, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
 | R11.2c | "I have an invite" during setup | ⬜ Not started | I Have an Invite is on the Sharing screen; not yet offered during setup |
