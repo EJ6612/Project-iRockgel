@@ -227,6 +227,20 @@ final class AccountManager {
     private func signedIn(_ account: AccountState) {
         AccountStore.save(account)
         self.account = account
+        // A team the account is already in comes to this phone (SRS R12.4b).
+        Task { await TeamManager.shared.adoptKeyring(account) }
+    }
+
+    /// Saves a newer copy of the account, e.g. with its keyring updated by the team.
+    func update(_ account: AccountState) {
+        guard self.account?.accountID == account.accountID, self.account != account else { return }
+        AccountStore.save(account)
+        self.account = account
+    }
+
+    /// The server no longer knows this phone's key: it was signed out elsewhere (SRS R12.4e).
+    func signedOutElsewhere() {
+        forget("This phone was signed out of your account. The plan stays on this phone.")
     }
 
     // MARK: The account (R12.4–R12.6)
@@ -369,6 +383,8 @@ final class AccountManager {
         newPasswordPutOff = false
         usedRecoveryCode = nil
         self.notice = notice
+        // The account's team leaves this phone too; the plan stays.
+        TeamManager.shared.forgetAccountTeam()
     }
 
     // MARK: Messages

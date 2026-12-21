@@ -11,7 +11,7 @@ requirement (R1–R16) and stretch requirement (S1–S11), broken down to its nu
 | ➖ | Belongs to another repository (the server or the Android app), left out of the counts |
 
 **Source:** SRS "Project Rockgel requirements", revised 21 (19 December 2026). Status as of
-version 0.4.7.
+version 0.5.0.
 
 **Kept up to date with every pull request.** A pull request that builds, changes or removes anything a
 requirement covers changes its rows below in the same pull request. Then run
@@ -25,7 +25,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 <!-- summary:start -->
 | | ✅ Done | 🚧 In progress | ⬜ Not started |
 |---|---|---|---|
-| Launch day requirements | 51 | 44 | 78 |
+| Launch day requirements | 64 | 67 | 42 |
 | Stretch requirements | 0 | 0 | 38 |
 
 **Launch day requirements**
@@ -42,9 +42,9 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | [R8](#r8--links-between-events-vendors-and-checklists) | Links between events, vendors and checklists | ✅ Done | 4 of 4 |
 | [R9](#r9--notifications-and-reminders) | Notifications and reminders | ✅ Done | 7 of 7 |
 | [R10](#r10--backup-and-restore) | Backup and restore | 🚧 In progress | 0 of 8 |
-| [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 0 of 50 |
-| [R12](#r12--accounts-and-web-portal) | Accounts and web portal | 🚧 In progress | 0 of 24 |
-| [R13](#r13--wi-fi-sync) | Wi-Fi sync | ⬜ Not started | 0 of 26 |
+| [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 11 of 50 |
+| [R12](#r12--accounts-and-web-portal) | Accounts and web portal | 🚧 In progress | 1 of 24 |
+| [R13](#r13--wi-fi-sync) | Wi-Fi sync | 🚧 In progress | 1 of 26 |
 | [R14](#r14--privacy-and-offline-use) | Privacy and offline use | 🚧 In progress | 5 of 8 |
 | [R15](#r15--performance-and-accessibility) | Performance and accessibility | 🚧 In progress | 0 of 4 |
 | [R16](#r16--releases-and-licence) | Releases and licence | 🚧 In progress | 1 of 4 |
@@ -179,70 +179,70 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| R11.1a | Roles: Partner, Day-of Coordinator, Viewer, Vendor | 🚧 In progress | The roles exist (`TeamRole`); nobody can join a team yet |
-| R11.1b | Role limits, with open invites counted | ⬜ Not started | |
-| R11.1c | Who may invite, remove and change roles | ⬜ Not started | |
-| R11.1d | Viewers' and vendors' phones are view-only | 🚧 In progress | Every screen hides or disables adding, editing, deleting, ticking items and restoring when the role is viewer or vendor (Built; not yet run in Xcode); no phone gets that role until joining is built |
-| R11.1e | Sync method chosen when the group is created, fixed for life | ⬜ Not started | |
-| R11.1f | Any member can leave; the plan stays | ⬜ Not started | |
-| R11.1g | Removed or signed-out devices say so and stop syncing | ⬜ Not started | |
-| R11.1h | A lost or new device signs in and is back in the team | ⬜ Not started | |
-| R11.2a | Join in person by scanning the invite's QR code | ⬜ Not started | |
-| R11.2b | Invite link from afar, secret after the "#" | ⬜ Not started | |
-| R11.2c | "I have an invite" during setup | ⬜ Not started | |
-| R11.2d | Join request with a matching 6-digit code, then approve or decline | ⬜ Not started | |
-| R11.2e | Server-first joining goes through the server after the consent screen | ⬜ Not started | |
+| R11.1a | Roles: Partner, Day-of Coordinator, Viewer, Vendor | 🚧 In progress | A partner starts the team and invites a partner, the coordinator or viewers. Starting a team, a viewer joining and a second partner joining from Android checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator; the coordinator joining not yet run; vendors come later |
+| R11.1b | Role limits, with open invites counted | 🚧 In progress | Two partners and one coordinator, counting open invites: a full role can't be invited (Built; not yet run in Xcode) |
+| R11.1c | Who may invite, remove and change roles | 🚧 In progress | Only partners invite and approve (Built; inviting a viewer checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators). Removing members and changing roles not built yet |
+| R11.1d | Viewers' and vendors' phones are view-only | 🚧 In progress | Every screen hides or disables adding, editing, deleting, ticking items and restoring when the role is viewer or vendor; a viewer's phone checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators. Vendors can't join yet |
+| R11.1e | Sync method chosen when the group is created, fixed for life | 🚧 In progress | A team made on the Sharing screen syncs online, and the method can't be changed; Wi-Fi-only teams not built yet (R13) |
+| R11.1f | Any member can leave; the plan stays | 🚧 In progress | Leave the Team, after a confirmation; the plan stays (Built; a viewer leaving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators). A viewer can't post, so partners see that it left only once the member check is built |
+| R11.1g | Removed or signed-out devices say so and stop syncing | 🚧 In progress | A phone that left or was signed out says so on the Sharing screen and stops syncing (Built; leaving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators). Removal not built yet |
+| R11.1h | A lost or new device signs in and is back in the team | 🚧 In progress | Signing in finds the team in the account's keyring and joins it again as a new device (Built; not yet run in Xcode) |
+| R11.2a | Join in person by scanning the invite's QR code | 🚧 In progress | Each invite shows a QR code, and I Have an Invite scans one with the camera (VisionKit). The code shows in the simulators; scanning needs a real iPhone and is not yet tried |
+| R11.2b | Invite link from afar, secret after the "#" | ✅ Done | Share or copy the invite link; the secret after the "#" never reaches the server (Built; viewers and a partner joined from links, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
+| R11.2c | "I have an invite" during setup | ⬜ Not started | I Have an Invite is on the Sharing screen; not yet offered during setup |
+| R11.2d | Join request with a matching 6-digit code, then approve or decline | 🚧 In progress | Both phones show the same 6-digit code, with the joiner's name, and the partner approves or declines (Built; approving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators; declining not yet run) |
+| R11.2e | Server-first joining goes through the server after the consent screen | ✅ Done | I Have an Invite names the server and the role, and joins only after Agree and Ask to Join (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.3a | Invite or link a vendor from their page; "Linked to [name]" | ⬜ Not started | |
 | R11.3b | A linked vendor sees only their events and shared checklists | ⬜ Not started | |
 | R11.3c | An unlinked vendor sees only the names and the date | ⬜ Not started | |
 | R11.3d | Changes reach vendors at their next sync | ⬜ Not started | |
 | R11.3e | "I'm a vendor" phone shows the wedding read-only and can leave | ⬜ Not started | |
-| R11.4a | Online sync off until a server-first group is made, after consent | ⬜ Not started | |
-| R11.4b | Encrypted mailboxes; checks on open, Sync now, and each minute on Sharing | ⬜ Not started | |
-| R11.4c | No Google or Apple push services | ⬜ Not started | |
-| R11.4d | Changes queue while offline and can sync over Wi-Fi meanwhile | ⬜ Not started | |
-| R11.4e | Carries all planning data, only changes, latest change wins | ⬜ Not started | |
+| R11.4a | Online sync off until a server-first group is made, after consent | ✅ Done | Nothing syncs until a partner starts a team after a consent screen naming the server, or joins one (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
+| R11.4b | Encrypted mailboxes; checks on open, Sync now, and each minute on Sharing | 🚧 In progress | Encrypted, signed messages through the team's mailboxes; syncs when the app opens, on Sync Now, after an edit, and every minute while Sharing is open, checking invites every 5 seconds (Built; Sync Now and the Sharing screen checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, opening the app not yet checked) |
+| R11.4c | No Google or Apple push services | ✅ Done | Sync only asks the Rockgel server; no push service is used |
+| R11.4d | Changes queue while offline and can sync over Wi-Fi meanwhile | 🚧 In progress | Changes wait in an outbox on the phone until they reach the server (Built; not yet run offline). Wi-Fi sync not built yet (R13) |
+| R11.4e | Carries all planning data, only changes, latest change wins | 🚧 In progress | Every table of the plan, sent as changes only, with the latest change winning; tested in unit tests (Built; new, renamed and deleted events, vendors and categories reached the other phone both ways, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Vendors' shares come later |
 | R11.4f | Sync stops 15 days after the wedding, with reminders and one 30-day extension | ⬜ Not started | |
-| R11.5a | Each member shares their name; "Paired with [name]" | ⬜ Not started | |
-| R11.5b | Older installs: the first partner name becomes your own | ⬜ Not started | |
-| R11.5c | Coordinator, viewers and vendors listed by name and role | ⬜ Not started | |
-| R11.6a | End-to-end encrypted and authenticated; proof of membership first | 🚧 In progress | The protocol's crypto (`GroupCrypto`) is built and checked against Python and the RFC 5869 vectors; nothing is exchanged yet |
-| R11.6b | Group secret only to partners, coordinator and viewers | ⬜ Not started | |
+| R11.5a | Each member shares their name; "Paired with [name]" | ✅ Done | Each member shares their name, and a partner sees "Paired with [name]" (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
+| R11.5b | Older installs: the first partner name becomes your own | 🚧 In progress | A phone that has no name of its own uses its first partner name (Built; not yet run in Xcode) |
+| R11.5c | Coordinator, viewers and vendors listed by name and role | ✅ Done | Sharing lists every member by name and role (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
+| R11.6a | End-to-end encrypted and authenticated; proof of membership first | 🚧 In progress | Every message is encrypted (AES-GCM) and signed (ECDSA) to the protocol, and the server checks membership first; tested in unit tests, between the iOS simulators and with the Android app (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Forged messages not yet tried |
+| R11.6b | Group secret only to partners, coordinator and viewers | 🚧 In progress | The group secret goes in the welcome to partners, the coordinator and viewers only (Built; to a viewer checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.6c | Each vendor gets its own key and only its own share | ⬜ Not started | |
-| R11.6d | Invite secret never reaches the server | ⬜ Not started | |
-| R11.6e | Every change signed; changes from viewers and outsiders ignored | ⬜ Not started | |
+| R11.6d | Invite secret never reaches the server | ✅ Done | The invite's secret stays in the link's fragment; the server gets only a token and the join request's ciphertext (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
+| R11.6e | Every change signed; changes from viewers and outsiders ignored | 🚧 In progress | Changes are signed by each device and checked against the roster; changes from viewers, outsiders or other epochs are dropped (Built; not yet tried with a forged change) |
 | R11.6f | Removal or sign-out replaces the group secret and mailbox | ⬜ Not started | |
-| R11.6g | The server can never add a member or a device | ⬜ Not started | |
-| R11.7a | One team cloud per server-first group, made with the group | ⬜ Not started | |
-| R11.7b | Partners' and coordinator's devices keep it up to date | ⬜ Not started | |
-| R11.7c | New members, new devices and long-away phones load the plan from it | ⬜ Not started | |
-| R11.7d | Encrypted with a key from the group secret; re-encrypted on a new secret | ⬜ Not started | |
+| R11.6g | The server can never add a member or a device | 🚧 In progress | Roster changes are signed by partners and new devices need their member's certificate, so the server can't add either (Built; not yet tried with a forged change) |
+| R11.7a | One team cloud per server-first group, made with the group | ✅ Done | The team cloud is uploaded when the team is made (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
+| R11.7b | Partners' and coordinator's devices keep it up to date | 🚧 In progress | Partners' and the coordinator's phones upload it after each sync with changes, merging if another phone uploaded first (Built; a partner's phone checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators; the coordinator not yet run) |
+| R11.7c | New members, new devices and long-away phones load the plan from it | 🚧 In progress | A phone that joins loads the plan from the team cloud first (Built; a viewer checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators; a new device of an account not yet run) |
+| R11.7d | Encrypted with a key from the group secret; re-encrypted on a new secret | 🚧 In progress | Encrypted with the cloud key from the group secret (Built). Re-encrypting with a new secret waits on removal |
 | R11.7e | Server keeps one backup per changed day, 3 kept | ➖ Server | See the server repository |
 | R11.7f | Backup & restore lists team cloud backups; a partner can restore one | ⬜ Not started | |
 | R11.7g | Partners' keyrings keep earlier secrets while their backups exist | ⬜ Not started | |
-| R11.7h | Team cloud from either app opens in the other | ⬜ Not started | |
-| R11.7i | Team cloud deleted with the group's data; devices keep their plan | ⬜ Not started | |
+| R11.7h | Team cloud from either app opens in the other | 🚧 In progress | An Android phone joining an iOS team loads its plan (Built; checked and with the Android app in an Android 11 emulator); iOS joining an Android team not yet tried |
+| R11.7i | Team cloud deleted with the group's data; devices keep their plan | 🚧 In progress | The last member leaving deletes the team's mailbox, and with it the team cloud; the plan stays on the phone (Built; not yet run in Xcode) |
 | R11.8 | The Rockgel server and its API | ➖ Server | [Rockgel-Server](https://github.com/EJ6612/Rockgel-Server) |
 | R11.9 | Keeping data short on the server | ➖ Server | |
 | R11.10a | Hosted on Linode, Toronto, with PostgreSQL | ➖ Server | |
 | R11.10b | Server source open, with Docker Compose | ➖ Server | |
 | R11.10c | Privacy policy says what the server stores | ➖ Server | |
 | R11.10d | App links the terms of use and privacy policy when an account is made | 🚧 In progress | Linked on Create Account (Built; not yet run in Xcode) |
-| R11.11a | Choose the Rockgel server or your own | 🚧 In progress | Chosen on the Sharing screen (Built; not yet run in Xcode); nothing uses it until sharing is built |
+| R11.11a | Choose the Rockgel server or your own | ✅ Done | Chosen on the Sharing screen while not in a team; a new team uses it (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.11b | Checks HTTPS and a compatible API before saving | 🚧 In progress | Needs HTTPS, `service` rockgel-server and API version 2 from `/v2/info`, with a message for each failure (Built; not yet run in Xcode) |
-| R11.11c | Consent screen names the server | ⬜ Not started | |
-| R11.11d | A group uses one server; invites carry it | ⬜ Not started | |
+| R11.11c | Consent screen names the server | ✅ Done | Starting a team and I Have an Invite each name the server before anything is sent (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
+| R11.11d | A group uses one server; invites carry it | ✅ Done | The team keeps the server it was made on, and invite links carry its address (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.11e | Signing in on a new device asks which server | 🚧 In progress | Sign In shows the server and opens Sharing to change it (Built; not yet run in Xcode) |
-| R11.11f | With your own server, never contacts the Rockgel server | ⬜ Not started | |
-| R11.12 | Sync protocol and server API documented, and followed | 🚧 In progress | The cryptography and `/v2/info` follow them; the rest of the protocol isn't built yet |
+| R11.11f | With your own server, never contacts the Rockgel server | 🚧 In progress | Teams call only the server they were made on (Built; not yet checked with a network capture) |
+| R11.12 | Sync protocol and server API documented, and followed | 🚧 In progress | The cryptography, `/v2/info`, accounts and server-first teams follow docs/sync-protocol.md and docs/cloud-api.md, and work with the Android app (checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Removal, vendors and Wi-Fi not built yet |
 
 ### R12 | Accounts and web portal
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| R12.1a | Partners, coordinator and vendors have accounts; viewers don't | ⬜ Not started | |
+| R12.1a | Partners, coordinator and vendors have accounts; viewers don't | 🚧 In progress | Starting a team, and partner and coordinator invites, need an account; viewers join without one (Built; a viewer without an account and a partner with one checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
 | R12.1b | An account belongs to one server; solo and Wi-Fi-only use needs none | 🚧 In progress | An account stays on the server it was made on: the Sharing screen can't change the server while signed in. Using the app alone never needs one (Built; not yet run in Xcode) |
-| R12.1c | The team cloud belongs to the group; viewers read it with their key | ⬜ Not started | |
+| R12.1c | The team cloud belongs to the group; viewers read it with their key | 🚧 In progress | Partners' and the coordinator's devices write the team cloud; a viewer reads it with its device key's grant (Built; a viewer checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R12.1d | One account per vendor business, kept apart from its team link | ⬜ Not started | |
 | R12.2a | Username 3–30 characters; password of 10 or more not on a common list | 🚧 In progress | 3 to 30 letters, digits or _; passwords of 10 or more characters, not on Android's list of common passwords, not the username (Built and checked against a local Rockgel server; not yet run in Xcode) |
 | R12.2b | No email, phone number or real name | 🚧 In progress | Only a username and password are asked for (Built; not yet run in Xcode) |
@@ -252,8 +252,8 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R12.3b | Keyring stored encrypted on the server | 🚧 In progress | The keyring is sealed with the account key, which the password and the recovery code each wrap (Built and checked against a local Rockgel server; not yet run in Xcode) |
 | R12.3c | 24-character recovery code shown once, with a warning | 🚧 In progress | Shown once after creating an account or making a new one, with the warning and an "I've saved my recovery code" switch; signs in and sets a new password (Built and checked against a local Rockgel server; shown with its switch in the iOS 26.3 simulator, signing in with it not yet run in Xcode) |
 | R12.4a | Up to 20 devices at once | 🚧 In progress | The server's limit; the app says when the account already has 20 devices (Built; not yet run in Xcode) |
-| R12.4b | Signing in on a new device brings back team, role and plan | ⬜ Not started | Signing in works, but there are no teams to bring back yet (R11) |
-| R12.4c | Each device signs with its own keys | 🚧 In progress | Each device makes its own signing key and keeps it in the keychain; nothing is signed with it until sync is built (R11) |
+| R12.4b | Signing in on a new device brings back team, role and plan | 🚧 In progress | The team is kept in the account's keyring, and signing in on a new device joins it again with the same role (Built; not yet run in Xcode) |
+| R12.4c | Each device signs with its own keys | ✅ Done | Each device makes its own signing key, certified by the member's key, and signs every change with it (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R12.4d | Devices and 30 days of sign-ins listed | 🚧 In progress | The Account screen lists devices (name, platform, last used) and the sign-ins of the last 30 days with their IP addresses (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R12.4e | Sign out a device from itself, another device or the portal | 🚧 In progress | Sign out this phone, or another device with the password; a phone signed out this way says so and doesn't keep the password typed before. Replacing the group's secret waits on R11 (Built; signing out another device checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, signing out this phone not yet run in Xcode) |
 | R12.5 | "Require approval in the app" setting | 🚧 In progress | The setting, off by default; turning it off needs the password. A new sign-in shows its code and waits; signed-in phones are asked when the app comes to the front and on the Account screen (Built; approving on the Account screen and from the alert, and declining, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators; turning it off not yet run in Xcode) |
@@ -271,8 +271,8 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
 | R13.1a | Wi-Fi-only groups never contact a server | ⬜ Not started | |
-| R13.1b | Server-first joining and removing always go through the server | ⬜ Not started | |
-| R13.1c | Sharing screen shows the sync method, unchangeable | ⬜ Not started | |
+| R13.1b | Server-first joining and removing always go through the server | 🚧 In progress | Joining a server-first team goes through the server (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators). Removal not built yet |
+| R13.1c | Sharing screen shows the sync method, unchangeable | ✅ Done | Sharing shows "Online through [server]", with no way to change it (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R13.1d | Asks for local network access first | ⬜ Not started | |
 | R13.2a | Join a Wi-Fi-only group in person by QR code | ⬜ Not started | |
 | R13.2b | Matching 6-digit code on both phones, 2-minute limit | ⬜ Not started | |

@@ -34,6 +34,8 @@ struct Project_iRockgelApp: App {
             if phase == .active {
                 AutoBackup.runIfDue(container: AppModelContainer.shared)
                 AccountManager.shared.checkApprovals()
+                // SRS R11.4b: the team syncs when the app comes on screen.
+                TeamManager.shared.onAppVisible()
             }
         }
     }
