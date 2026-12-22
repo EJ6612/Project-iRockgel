@@ -25,7 +25,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 <!-- summary:start -->
 | | ✅ Done | 🚧 In progress | ⬜ Not started |
 |---|---|---|---|
-| Launch day requirements | 92 | 62 | 19 |
+| Launch day requirements | 87 | 67 | 19 |
 | Stretch requirements | 0 | 0 | 38 |
 
 **Launch day requirements**
@@ -33,7 +33,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | ID | Requirement | Status | Done |
 |---|---|---|---|
 | [R1](#r1--app-shell-and-navigation) | App shell and navigation | 🚧 In progress | 2 of 3 |
-| [R2](#r2--onboarding-and-profile) | Onboarding and profile | 🚧 In progress | 5 of 7 |
+| [R2](#r2--onboarding-and-profile) | Onboarding and profile | 🚧 In progress | 4 of 7 |
 | [R3](#r3--events) | Events | ✅ Done | 3 of 3 |
 | [R4](#r4--day-view-schedule) | Day-view schedule | ✅ Done | 12 of 12 |
 | [R5](#r5--categories) | Categories | ✅ Done | 5 of 5 |
@@ -44,7 +44,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | [R10](#r10--backup-and-restore) | Backup and restore | ✅ Done | 8 of 8 |
 | [R11](#r11--sharing-online-sync-and-the-team-cloud) | Sharing, online sync and the team cloud | 🚧 In progress | 14 of 50 |
 | [R12](#r12--accounts-and-web-portal) | Accounts and web portal | 🚧 In progress | 1 of 24 |
-| [R13](#r13--wi-fi-sync) | Wi-Fi sync | 🚧 In progress | 17 of 26 |
+| [R13](#r13--wi-fi-sync) | Wi-Fi sync | 🚧 In progress | 13 of 26 |
 | [R14](#r14--privacy-and-offline-use) | Privacy and offline use | 🚧 In progress | 5 of 8 |
 | [R15](#r15--performance-and-accessibility) | Performance and accessibility | 🚧 In progress | 0 of 4 |
 | [R16](#r16--releases-and-licence) | Releases and licence | 🚧 In progress | 1 of 4 |
@@ -84,7 +84,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R2.2 | Setup offers Restore from backup, I have an invite, and Sign in | 🚧 In progress | Restore from Backup and Sign In are on the Welcome page; I Have an Invite is on the Sharing screen but not yet offered during setup (R11.2c) |
 | R2.3 | Asks for notification permission during setup | ✅ Done | |
 | R2.4 | Opens the Schedule after setup or restore, and never shows setup again | ✅ Done | |
-| R2.5 | Profile edits: names, wedding date, theme (partner's name locked while paired) | ✅ Done | Locking the partner's name waits on sharing (R11) |
+| R2.5 | Profile edits: names, wedding date, theme (partner's name locked while paired) | 🚧 In progress | Names, wedding date and theme can be changed, and a viewer's phone can't change the names or the date (R11.1d). The partner's name isn't locked while both partners are in the team yet, a coordinator can still change the couple's names, and a viewer can't change their own name |
 | R2.6 | About: developer, app name, version, source link, libraries and licences | ✅ Done | |
 | R2.7 | Profile opens Backup & restore and Sharing | ✅ Done | Backup & Restore, Sharing and Account open from Your Data |
 
@@ -186,7 +186,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.1e | Sync method chosen when the group is created, fixed for life | 🚧 In progress | A team made on the Sharing screen syncs online, and the method can't be changed; Wi-Fi-only teams not built yet (R13) |
 | R11.1f | Any member can leave; the plan stays | 🚧 In progress | Leave the Team, after a confirmation; the plan stays. A partner or coordinator who leaves tells the team, and a partner's phone then moves the team to a new secret without them; a partner removes a viewer who left from the Sharing screen (Built; a viewer leaving checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators, a second partner leaving in the integration test). Vendors can't join yet |
 | R11.1g | Removed or signed-out devices say so and stop syncing | 🚧 In progress | A phone that left, was removed or was signed out says so on the Sharing screen and stops syncing. A removed phone finds its team's mailbox gone, so, as the protocol says, it can't tell removal from the team's data being deleted and says either (Built; leaving and removal checked against a local Rockgel server in the iOS 26.3 simulator) |
-| R11.1h | A lost or new device signs in and is back in the team | 🚧 In progress | Signing in finds the team in the account's keyring and joins it again as a new device. The phone's device id is kept in the Keychain with the account and team, so a reinstalled phone still stamps its changes with the id they know; before, the team dropped them as not its own. A reinstalled phone that kept its team sends its changes from the start and loads the plan from the team cloud (Built; the reinstalled phone's changes reaching the Android app checked in the iOS 26.3 simulator; signing in on a new device not yet run) |
+| R11.1h | A lost or new device signs in and is back in the team | 🚧 In progress | Signing in finds the team in the account's keyring and joins it again as a new device. The phone's device id is kept in the Keychain with the account and team, so a reinstalled phone still stamps its changes with the id they know; before, the team dropped them as not its own. A reinstalled phone that kept its team sends its changes from the start and loads the plan from the team cloud (Built; a reinstalled phone's changes reaching the Android app checked in the iOS 26.3 simulator before that last part was added; it and signing in on a new device not yet run) |
 | R11.2a | Join in person by scanning the invite's QR code | 🚧 In progress | Each invite shows a QR code, and I Have an Invite scans one with the camera (VisionKit). The code shows in the simulators; scanning needs a real iPhone and is not yet tried |
 | R11.2b | Invite link from afar, secret after the "#" | ✅ Done | Share or copy the invite link; the secret after the "#" never reaches the server (Built; viewers and a partner joined from links, checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator) |
 | R11.2c | "I have an invite" during setup | ⬜ Not started | I Have an Invite is on the Sharing screen; not yet offered during setup |
@@ -234,7 +234,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.11d | A group uses one server; invites carry it | ✅ Done | The team keeps the server it was made on, and invite links carry its address (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.11e | Signing in on a new device asks which server | 🚧 In progress | Sign In shows the server and opens Sharing to change it (Built; not yet run in Xcode) |
 | R11.11f | With your own server, never contacts the Rockgel server | 🚧 In progress | Teams call only the server they were made on (Built; not yet checked with a network capture) |
-| R11.12 | Sync protocol and server API documented, and followed | 🚧 In progress | The cryptography, `/v2/info`, accounts, server-first teams, removing members and team Wi-Fi sync follow docs/sync-protocol.md and docs/cloud-api.md, and teams work with the Android app (checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Vendors and Wi-Fi-only groups not built yet |
+| R11.12 | Sync protocol and server API documented, and followed | 🚧 In progress | The cryptography, `/v2/info`, accounts, server-first teams, removing members and team Wi-Fi sync follow the [sync protocol](https://github.com/EJ6612/Rockgel-Server/blob/main/docs/sync-protocol.md) and the [server API](https://github.com/EJ6612/Rockgel-Server/blob/main/docs/cloud-api.md), and teams work with the Android app (checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Vendors and Wi-Fi-only groups not built yet |
 
 ### R12 | Accounts and web portal
 
@@ -278,12 +278,12 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R13.2b | Matching 6-digit code on both phones, 2-minute limit | ⬜ Not started | |
 | R13.2c | Joining finishes only once both phones save it | ⬜ Not started | |
 | R13.2d | New member gets role, members and secret (or vendor key) | ⬜ Not started | |
-| R13.3a | Any member can tap Sync over Wi-Fi | ✅ Done | Partners, the coordinator and viewers, with no pairing; vendors come with R11.3 (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
-| R13.3b | Sync now offers Wi-Fi when the server can't be reached | ✅ Done | Sync Now syncs over Wi-Fi by itself when the server can't be reached (Built; not yet run offline) |
-| R13.3c | Looks for 60 seconds, syncs once with each phone, never on its own | ✅ Done | Looks for 60 seconds and syncs once with each phone; ends early once every other device in the roster has synced (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
+| R13.3a | Any member can tap Sync over Wi-Fi | 🚧 In progress | Partners, the coordinator and viewers, with no pairing; vendors come with R11.3 (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
+| R13.3b | Sync now offers Wi-Fi when the server can't be reached | 🚧 In progress | Sync Now syncs over Wi-Fi by itself when the server can't be reached, instead of saying so and offering Sync over Wi-Fi (Built; not yet run offline) |
+| R13.3c | Looks for 60 seconds, syncs once with each phone, never on its own | 🚧 In progress | Looks for 60 seconds and syncs once with each phone; ends early once every other device in the roster has synced (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
 | R13.3d | Shows each step with progress, and can be cancelled | ✅ Done | The Sharing screen shows the search with a countdown, who has synced, and the result, with Stop (Built) |
 | R13.3e | Carries on in the background with a notification | 🚧 In progress | Carries on in the background for as long as iOS allows (about 30 seconds), with no notification; iOS can't keep the full minute going |
-| R13.4a | Same data as online sync | ✅ Done | The same envelopes as the group mailbox, and a snapshot for a member away more than 30 days (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
+| R13.4a | Same data as online sync | 🚧 In progress | The same envelopes as the group mailbox, and a snapshot for a member away more than 30 days (Built; checked by unit tests, including two phones finding each other by DNS-SD and syncing over TCP in the iOS 26.3 simulator; not yet tried between two devices or with Android) |
 | R13.4b | Passes changes on exactly as signed | ✅ Done | Envelopes go on byte for byte, still signed by their author (Built) |
 | R13.4c | A change reaches everyone however it travels, applied once | ✅ Done | Each envelope id is applied once; partners' and the coordinator's phones send Wi-Fi changes on to the server (Built; checked by unit tests) |
 | R13.4d | Vendors sync only with a partner or coordinator, getting only their share | ⬜ Not started | |

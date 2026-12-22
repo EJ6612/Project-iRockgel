@@ -46,7 +46,7 @@ final class AsyncLock {
 /// One device's side of a server-first team (SRS R11, R12): inviting and
 /// approving members, online sync and the team cloud, following
 /// docs/sync-protocol.md, version 2, as Android's `GroupClient` does.
-/// That document is in the Android app's repository; a quoted name in a
+/// That document is in the Rockgel server's repository; a quoted name in a
 /// comment here, such as ("A sync"), is one of its sections.
 ///
 /// Every change to `state` is saved through `save` before the next server
