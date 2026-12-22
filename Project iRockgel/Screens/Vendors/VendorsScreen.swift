@@ -10,6 +10,7 @@ import SwiftUI
 /// sorted by name. Tapping a card opens the vendor's page.
 struct VendorsScreen: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.canEdit) private var canEdit
     @Query private var vendors: [Vendor]
 
     @State private var path = NavigationPath()
@@ -33,20 +34,24 @@ struct VendorsScreen: View {
                         // No destructive role: that would remove the row
                         // before the user confirms.
                         .swipeActions {
-                            Button("Delete", systemImage: "trash") {
-                                vendorToDelete = vendor
+                            if canEdit {
+                                Button("Delete", systemImage: "trash") {
+                                    vendorToDelete = vendor
+                                }
+                                .tint(.red)
                             }
-                            .tint(.red)
                         }
                     }
                 }
             }
             .navigationTitle("Vendors")
             .toolbar {
-                // SRS R6.1: add a vendor.
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Add Vendor", systemImage: "plus") {
-                        isAddingVendor = true
+                // SRS R6.1: add a vendor. Not on a view-only phone (SRS R11.1d).
+                if canEdit {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Add Vendor", systemImage: "plus") {
+                            isAddingVendor = true
+                        }
                     }
                 }
             }

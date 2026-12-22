@@ -11,6 +11,7 @@ import SwiftUI
 /// its page. Editing happens in the editor, opened with Edit.
 struct VendorDetailScreen: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.canEdit) private var canEdit
 
     let vendor: Vendor
 
@@ -36,7 +37,7 @@ struct VendorDetailScreen: View {
         .navigationTitle(vendor.isGone ? "" : vendor.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !vendor.isGone {
+            if !vendor.isGone && canEdit {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") {
                         isEditing = true

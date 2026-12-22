@@ -11,6 +11,7 @@ import SwiftUI
 /// test T-R7), sorted by title as on Android. Tapping one opens its page.
 struct ChecklistsScreen: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.canEdit) private var canEdit
     @Query private var checklists: [Checklist]
 
     @State private var path = NavigationPath()
@@ -34,19 +35,24 @@ struct ChecklistsScreen: View {
                         // No destructive role: that would remove the row
                         // before the user confirms.
                         .swipeActions {
-                            Button("Delete", systemImage: "trash") {
-                                checklistToDelete = checklist
+                            if canEdit {
+                                Button("Delete", systemImage: "trash") {
+                                    checklistToDelete = checklist
+                                }
+                                .tint(.red)
                             }
-                            .tint(.red)
                         }
                     }
                 }
             }
             .navigationTitle("Checklists")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Add Checklist", systemImage: "plus") {
-                        isAddingChecklist = true
+                // Not on a view-only phone (SRS R11.1d).
+                if canEdit {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Add Checklist", systemImage: "plus") {
+                            isAddingChecklist = true
+                        }
                     }
                 }
             }

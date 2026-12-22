@@ -35,6 +35,8 @@ struct DayView: View {
     /// midnight, or nil when there isn't one. A new day starts without one,
     /// as the screen makes a new `DayView` for each day.
     @State private var newEventMinute: Int?
+    /// False on a view-only phone (SRS R11.1d): no new events or moving.
+    @Environment(\.canEdit) private var canEdit
 
     var body: some View {
         VStack(spacing: 0) {
@@ -167,7 +169,7 @@ struct DayView: View {
                     SpatialTapGesture().onEnded { tap in
                         if newEventMinute != nil {
                             newEventMinute = nil
-                        } else if tap.location.x >= Self.labelWidth {
+                        } else if canEdit, tap.location.x >= Self.labelWidth {
                             newEventMinute = Self.newEventStart(atPoints: tap.location.y)
                         }
                     }
@@ -273,6 +275,7 @@ private struct EventBlock: View {
 
     /// How far the event has been dragged, in minutes, while dragging.
     @GestureState private var dragMinutes = 0
+    @Environment(\.canEdit) private var canEdit
     @GestureState private var isPressing = false
 
     private static let snapMinutes = DayLayout.dragStepMinutes
@@ -331,7 +334,8 @@ private struct EventBlock: View {
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
-        .gesture(dragToMove)
+        // A view-only phone can't move events (SRS R11.1d).
+        .gesture(dragToMove, including: canEdit ? .all : .none)
         // VoiceOver reads it as one button, with move actions
         // (SRS R15.3).
         .accessibilityElement(children: .ignore)

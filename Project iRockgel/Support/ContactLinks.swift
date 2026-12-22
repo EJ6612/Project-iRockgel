@@ -32,10 +32,14 @@ enum ContactLinks {
     /// Starts an email to the address, or nil if there is none.
     static func emailURL(email: String) -> URL? {
         let address = email.trimmed
-        guard !address.isEmpty,
-              let encoded = address.addingPercentEncoding(withAllowedCharacters: .urlUserAllowed)
-        else { return nil }
-        return URL(string: "mailto:\(encoded)")
+        guard !address.isEmpty else { return nil }
+
+        // The address is the link's path, which keeps "@" as it is and
+        // encodes "?" and "#", which would start the link's other parts.
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = address
+        return components.url
     }
 
     private static func phoneURL(scheme: String, phone: String) -> URL? {

@@ -150,6 +150,12 @@ enum CategorySeeder {
         CategoryStyle(id: "starter_cleaning", name: "Cleaning", emoji: "🧹", colorARGB: 0xFF4DB6AC)
     ]
 
+    /// Records that the ready-made categories were added, so they aren't
+    /// added again, e.g. after restoring a backup that has its own (SRS R10.2).
+    static func markStartersAdded(_ defaults: UserDefaults = .standard) {
+        defaults.set(true, forKey: startersAddedKey)
+    }
+
     /// Makes sure "Other" exists, and adds the ready-made categories the
     /// first time. Safe to call at every launch.
     static func seedIfNeeded(in context: ModelContext, defaults: UserDefaults = .standard) {

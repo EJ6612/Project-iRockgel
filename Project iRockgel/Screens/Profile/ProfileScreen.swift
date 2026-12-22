@@ -5,8 +5,8 @@
 
 import SwiftUI
 
-/// The Profile section (SRS R2.5–R2.7): the couple's details, the app theme, the
-/// About section and the diagnostics email.
+/// The Profile section (SRS R2.5–R2.7): the couple's details, the app theme,
+/// Backup & restore, the About section and the diagnostics email.
 struct ProfileScreen: View {
     // Read straight from saved settings, so this screen updates as soon as
     // the Edit Profile screen saves.
@@ -15,6 +15,7 @@ struct ProfileScreen: View {
     @AppStorage(StorageKeys.weddingDate) private var weddingDateText = ""
     @AppStorage(StorageKeys.themeMode) private var themeMode: ThemeMode = .system
 
+    @Environment(\.canEdit) private var canEdit
     @State private var isEditingProfile = false
 
     private var profile: UserProfile {
@@ -37,6 +38,9 @@ struct ProfileScreen: View {
                         WeddingInfoRow(profile: profile)
                     }
                     .accessibilityHint("Edit your names and wedding date")
+                    // The plan's names and date come from the team on a
+                    // view-only phone (SRS R11.1d).
+                    .disabled(!canEdit)
                 }
 
                 // SRS R2.5d: the app theme. The choice is saved and applied
@@ -48,6 +52,50 @@ struct ProfileScreen: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                }
+
+                // SRS R2.7: Backup & restore (SRS R10), Sharing (SRS R11) and
+                // the account (SRS R12).
+                Section("Your Data") {
+                    NavigationLink {
+                        BackupScreen()
+                    } label: {
+                        Label {
+                            SubtitledText(
+                                title: "Backup & Restore",
+                                subtitle: "Save everything to a file, or restore one"
+                            )
+                        } icon: {
+                            Image(systemName: "externaldrive")
+                        }
+                    }
+
+                    NavigationLink {
+                        SharingScreen()
+                    } label: {
+                        Label {
+                            SubtitledText(
+                                title: "Sharing",
+                                subtitle: "Your wedding team and server"
+                            )
+                        } icon: {
+                            Image(systemName: "person.2")
+                        }
+                    }
+
+                    NavigationLink {
+                        AccountScreen()
+                    } label: {
+                        Label {
+                            SubtitledText(
+                                title: "Account",
+                                subtitle: AccountManager.shared.account.map { "Signed in as \($0.username)" }
+                                    ?? "Sign in or create an account"
+                            )
+                        } icon: {
+                            Image(systemName: "person.crop.circle")
+                        }
+                    }
                 }
 
                 // SRS R2.6: About.
