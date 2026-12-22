@@ -25,7 +25,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 <!-- summary:start -->
 | | ✅ Done | 🚧 In progress | ⬜ Not started |
 |---|---|---|---|
-| Launch day requirements | 91 | 62 | 20 |
+| Launch day requirements | 92 | 62 | 19 |
 | Stretch requirements | 0 | 0 | 38 |
 
 **Launch day requirements**
@@ -33,7 +33,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | ID | Requirement | Status | Done |
 |---|---|---|---|
 | [R1](#r1--app-shell-and-navigation) | App shell and navigation | 🚧 In progress | 2 of 3 |
-| [R2](#r2--onboarding-and-profile) | Onboarding and profile | 🚧 In progress | 4 of 7 |
+| [R2](#r2--onboarding-and-profile) | Onboarding and profile | 🚧 In progress | 5 of 7 |
 | [R3](#r3--events) | Events | ✅ Done | 3 of 3 |
 | [R4](#r4--day-view-schedule) | Day-view schedule | ✅ Done | 12 of 12 |
 | [R5](#r5--categories) | Categories | ✅ Done | 5 of 5 |
@@ -80,13 +80,13 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| R2.1 | Setup form for your name, partner's name and wedding date, all required; invitees give only their name | 🚧 In progress | The couple's form works; the invitee's name-only form waits on sharing (R11) |
-| R2.2 | Setup offers Restore from backup, I have an invite, and Sign in | 🚧 In progress | Restore from Backup and Sign In are on the Welcome page (Built; not yet run in Xcode); I have an invite waits on R11, and signing in can't bring a team back until R11 |
+| R2.1 | Setup form for your name, partner's name and wedding date, all required; invitees give only their name | 🚧 In progress | The couple's form works; the name-only form for invitees waits on I Have an Invite in setup (R11.2c) |
+| R2.2 | Setup offers Restore from backup, I have an invite, and Sign in | 🚧 In progress | Restore from Backup and Sign In are on the Welcome page; I Have an Invite is on the Sharing screen but not yet offered during setup (R11.2c) |
 | R2.3 | Asks for notification permission during setup | ✅ Done | |
 | R2.4 | Opens the Schedule after setup or restore, and never shows setup again | ✅ Done | |
 | R2.5 | Profile edits: names, wedding date, theme (partner's name locked while paired) | ✅ Done | Locking the partner's name waits on sharing (R11) |
 | R2.6 | About: developer, app name, version, source link, libraries and licences | ✅ Done | |
-| R2.7 | Profile opens Backup & restore and Sharing | 🚧 In progress | Backup & Restore, Sharing and Account open from Your Data; Sharing only chooses the server so far |
+| R2.7 | Profile opens Backup & restore and Sharing | ✅ Done | Backup & Restore, Sharing and Account open from Your Data |
 
 ### R3 | Events
 
@@ -234,7 +234,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R11.11d | A group uses one server; invites carry it | ✅ Done | The team keeps the server it was made on, and invite links carry its address (Built; checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators) |
 | R11.11e | Signing in on a new device asks which server | 🚧 In progress | Sign In shows the server and opens Sharing to change it (Built; not yet run in Xcode) |
 | R11.11f | With your own server, never contacts the Rockgel server | 🚧 In progress | Teams call only the server they were made on (Built; not yet checked with a network capture) |
-| R11.12 | Sync protocol and server API documented, and followed | 🚧 In progress | The cryptography, `/v2/info`, accounts and server-first teams follow docs/sync-protocol.md and docs/cloud-api.md, and work with the Android app (checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Removal, vendors and Wi-Fi not built yet |
+| R11.12 | Sync protocol and server API documented, and followed | 🚧 In progress | The cryptography, `/v2/info`, accounts, server-first teams, removing members and team Wi-Fi sync follow docs/sync-protocol.md and docs/cloud-api.md, and teams work with the Android app (checked against a local Rockgel server in the iOS 26.3 and 18.6 simulators and with the Android app in an Android 11 emulator). Vendors and Wi-Fi-only groups not built yet |
 
 ### R12 | Accounts and web portal
 
@@ -305,8 +305,8 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R14.2 | Collects and sends nothing without the user's action | ✅ Done | |
 | R14.3 | No third-party tracking libraries or servers | ✅ Done | |
 | R14.4 | Connects only to the chosen server, and on Wi-Fi only to the group's phones | ✅ Done | Connects only to the chosen server: checking a server entered on the Sharing screen, and the account calls to the account's server |
-| R14.5 | Online features off by default, behind a consent screen | ⬜ Not started | Comes with online sync (R11) |
-| R14.6 | Everything sent to a server encrypted on the phone | ⬜ Not started | Comes with online sync (R11) |
+| R14.5 | Online features off by default, behind a consent screen | 🚧 In progress | Nothing goes online until the user starts or joins a team or creates an account; each says which server it uses and that the plan is encrypted first, and Create Account says what the server keeps (Built; not yet checked against the SRS's full list of what the server can and can't see) |
+| R14.6 | Everything sent to a server encrypted on the phone | 🚧 In progress | Plan changes, the team cloud, join requests and the keyring are encrypted on the phone first (R11.6a, R11.7d, R12.3b) (Built; not yet checked with a network capture) |
 | R14.7 | Troubleshooting email opened in the user's own email app | ✅ Done | |
 | R14.8 | Backups leave the phone only when the user saves or shares them | 🚧 In progress | Written only to a file the user saves or the folder they chose (Built; not yet run in Xcode) |
 
@@ -328,7 +328,7 @@ doesn't match the rows, or if `REQUIREMENTS.md` wasn't changed and the pull requ
 | R16.3a | App under GPL-3.0-or-later | ✅ Done | |
 | R16.3b | Server under AGPL-3.0-or-later | ➖ Server | |
 | R16.3c | LICENSE starts with "Copyright (C) 2026 Elijah Dodge" | ⬜ Not started | LICENSE starts with the licence text, not the copyright line |
-| R16.3d | SPDX identifier in every source file | 🚧 In progress | 5 of 64 Swift files have one |
+| R16.3d | SPDX identifier in every source file | ⬜ Not started | None of the 109 Swift files has one |
 | R16.4 | F-Droid inclusion request submitted | ➖ Android | |
 | R16.5 | Listed on F-Droid | ➖ Android | |
 
